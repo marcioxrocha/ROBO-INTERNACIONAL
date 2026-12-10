@@ -1,0 +1,130 @@
+{
+ "WIN_OHLC_5A": {
+  "fora_liq": 13848.37,
+  "fora_tr": 6213,
+  "dentro_liq": 2641.0,
+  "dentro_tr": 1440,
+  "saldo_min": 2389.54,
+  "saldo_min_em": "2021-11-04",
+  "queda_max": 5268.87,
+  "queda_em": "2025-12-22",
+  "ultimo_trade": "2026-10-16",
+  "max_sim": 15,
+  "meses": 60,
+  "meses_pos": 33,
+  "venc": 4562,
+  "trades": 7653,
+  "piores_dias": [
+   [
+    "2022-07-08",
+    -1062
+   ],
+   [
+    "2026-07-01",
+    -1041
+   ],
+   [
+    "2026-03-06",
+    -967
+   ]
+  ],
+  "dias_alem_do_limite": 239,
+  "dias": 1025
+ },
+ "WINN_OHLC_5A": {
+  "fora_liq": -2754.41,
+  "fora_tr": 591,
+  "dentro_liq": 0,
+  "dentro_tr": 0,
+  "saldo_min": -154.41,
+  "saldo_min_em": "2022-04-11",
+  "queda_max": 11426.9,
+  "queda_em": "2022-04-11",
+  "ultimo_trade": "2022-04-11",
+  "max_sim": 17,
+  "meses": 6,
+  "meses_pos": 3,
+  "venc": 242,
+  "trades": 591,
+  "piores_dias": [
+   [
+    "2022-02-18",
+    -1844
+   ],
+   [
+    "2022-02-01",
+    -1519
+   ],
+   [
+    "2022-01-24",
+    -1317
+   ]
+  ],
+  "dias_alem_do_limite": 38,
+  "dias": 96
+ },
+ "SEMBLOQ_WIN_OHLC_5A": {
+  "fora_liq": 13180.85,
+  "fora_tr": 6265,
+  "dentro_liq": 2522.81,
+  "dentro_tr": 1449,
+  "saldo_min": 2389.54,
+  "saldo_min_em": "2021-11-04",
+  "queda_max": 5351.71,
+  "queda_em": "2025-12-22",
+  "ultimo_trade": "2026-10-16",
+  "max_sim": 15,
+  "meses": 60,
+  "meses_pos": 34,
+  "venc": 4595,
+  "trades": 7714
+ },
+ "WINSR_RT": {
+  "fora_liq": 0,
+  "fora_tr": 0,
+  "dentro_liq": 14596.78,
+  "dentro_tr": 322,
+  "saldo_min": 2404.94,
+  "saldo_min_em": "2026-07-02",
+  "queda_max": 2140.28,
+  "queda_em": "2026-10-01",
+  "ultimo_trade": "2026-10-16",
+  "max_sim": 10,
+  "meses": 4,
+  "meses_pos": 4,
+  "venc": 163,
+  "trades": 322,
+  "piores_dias": [
+   [
+    "2026-08-04",
+    -988
+   ],
+   [
+    "2026-10-08",
+    -968
+   ],
+   [
+    "2026-08-03",
+    -628
+   ]
+  ],
+  "dias_alem_do_limite": 22,
+  "dias": 63
+ },
+ "SEMBLOQ_WINSR_RT": {
+  "fora_liq": 0,
+  "fora_tr": 0,
+  "dentro_liq": 14396.74,
+  "dentro_tr": 326,
+  "saldo_min": 2404.94,
+  "saldo_min_em": "2026-07-02",
+  "queda_max": 2140.28,
+  "queda_em": "2026-10-01",
+  "ultimo_trade": "2026-10-16",
+  "max_sim": 10,
+  "meses": 4,
+  "meses_pos": 4,
+  "venc": 163,
+  "trades": 326
+ }
+}

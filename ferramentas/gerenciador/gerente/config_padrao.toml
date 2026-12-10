@@ -1,0 +1,92 @@
+# Gerenciador de robôs — configuração (fase 1)
+# papel: LAB (esta máquina: WIN@R + demo) ou PROD (conta real)
+papel = "LAB"
+# login da conta no MT5 (define a pasta Common\Files\GERENCIADOR\<login>)
+login = 516479991
+# capital considerado na regra dos 55% (não usa o saldo da conta)
+capital = 2600.0
+risco_max_pct = 0.55
+max_robos = 4
+porta = 8765
+# vazio = %APPDATA%\MetaQuotes\Terminal\Common\Files
+pasta_common = ""
+# relativo a este arquivo
+pasta_dados = "dados"
+# MCP nativo do MT5 (Ferramentas > Opções > MCP); vazio desliga. O token fica na
+# variável de ambiente indicada abaixo, nunca neste arquivo.
+mcp_url = "http://127.0.0.1:22346/mcp"
+mcp_token_env = "MT5_MCP_TOKEN"
+# fase 2: pacote de estatística
+# raiz_robos = pasta ROBOS; sem esta linha o programa acha sozinho (sobe até achar GERENCIAVEIS)
+simbolo_win = "WIN$"
+simbolo_wdo = "WDO$"
+# eventos do calendário do MT5: Fed (juros), Payroll, CPI EUA, Selic
+eventos = [840050014, 840030016, 840030035, 76020002]
+pacote_desde = "2021-10-28"
+demo_desde = "2026-06-18"
+# fase 3: análise externa (a chave fica na variável de ambiente GERENTE_CHAVE_EXTERNA)
+analise_modelo = "deepseek-flash"    # também editável na tela (nomes aceitos: deepseek-flash, deepseek-v4-pro)
+analise_url = "https://api.deepseek.com/chat/completions"
+analise_max_tokens = 60000           # tamanho máximo do contexto enviado
+analise_teto_diario = 10
+analise_fim = "17:00"                # sem consultas depois disso
+janela_evento_min = 15               # bloqueio de entradas antes/depois de evento forte
+congelar_auto_apos = "09:05"         # depois disso o Auto só desliga
+# movimento brusco no pregão dispara uma consulta extra (que só pode vetar mais)
+choque_win_pct = 1.0                 # WIN andou mais que isso (em %) em choque_janela_min
+choque_wdo_pct = 0.7
+choque_janela_min = 15
+choque_intervalo_min = 30
+cotacoes = ["ES=F", "EWZ", "USDBRL=X", "^VIX", "DX-Y.NYB", "^TNX"]
+feeds_rss = [
+  ["InfoMoney", "https://www.infomoney.com.br/feed/"],
+  ["Investing BR", "https://br.investing.com/rss/news.rss"],
+  ["CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"],
+]
+heartbeat_intervalo_s = 5
+status_max_idade_s = 180
+
+# stop_diario = perda máxima do dia de cada robô, usada na regra dos 55%
+#   (hoje = stop do próprio set; DELTA e TANGO não têm stop no set: 250 é só estimativa)
+# stop_gerente = InpStopDiarioGerente que o robô deve estar usando (0 = desligado, padrão)
+[[robo]]
+nome = "CCI v24"
+tag = "CCIv24"
+pasta = "CCI - v24"
+magic = 3024
+stop_diario = 100
+
+[[robo]]
+nome = "DELTA v23"
+tag = "DELTAv23"
+pasta = "DELTA - v23"
+magic = 4023
+stop_diario = 250
+
+[[robo]]
+nome = "DELTA v24"
+tag = "DELTAv24"
+pasta = "DELTA - v24"
+magic = 4024
+stop_diario = 250
+
+[[robo]]
+nome = "QUEN v34"
+tag = "QUENv34"
+pasta = "QUEN - v34"
+magic = 16034
+stop_diario = 130
+
+[[robo]]
+nome = "ROMEO v13"
+tag = "ROMEOv13"
+pasta = "ROMEO - v13"
+magic = 17013
+stop_diario = 109
+
+[[robo]]
+nome = "TANGO v3"
+tag = "TANGOv3"
+pasta = "TANGO - v3"
+magic = 2003
+stop_diario = 250

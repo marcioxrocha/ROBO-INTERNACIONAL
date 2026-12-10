@@ -1,0 +1,61 @@
+; saved on 2026.08.28 01:04:29
+; this file contains input parameters for testing/optimizing CCI expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+intervalo_tempo_grafico=1||1||0||15||N
+qtd=1||1||1||10||N
+magic_number=301||1||1||10||N
+entrada1=110||30.0||10.0||150.0||N
+entrada2=80||30.0||10.0||150.0||N
+entrada3=80||30.0||10.0||150.0||N
+entrada4=120||30.0||10.0||150.0||N
+saidaTP1=2675||200.0||25||3000||N
+saidaSL2=1000||500||25||1000||N
+saidaTP2=550||200.0||25||3000||N
+saidaTP3=2575||200.0||25||3000||N
+saidaSL4=750||500||25||1000||N
+saidaTP4=2675||200.0||25||3000||N
+entrada1_inicio=20||0||0||36||N
+entrada1_termino=66||24||0||72||N
+entrada2_inicio=12||0||0||36||N
+entrada2_termino=71||24||0||72||N
+termino=75||72||0||96||N
+rsi_valor1=61||0.0||1.0||100.0||N
+rsi_valor2=41||0.0||1.0||100.0||N
+min_pode_abrir_segunda_posicao=6||0||2||100||N
+media1=10||10||20||500||N
+cci_media=30||10||10||500||N
+cci_period=300||10||10||500||N
+rsi_period1=290||10||10||500||N
+rsi_period2=270||10||10||500||N
+; --- Slippage ---
+InpSlippage=10||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; AUTO Contratos
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=8||16.0||1.600000||160.000000||N
+saldo_inicial=4000||1000.0||100.000000||10000.000000||N
+perda_maxima=4000||300.0||30.000000||3000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+perdas_consecutivas=2||2||1||20||N
+contratos_fator=0.12||0.01||0.01||0.200000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+salva_dados_backtest=false||false||0||true||N
+perc_perda_maxima=0.25||0.05||0.05||0.5||N
+perc_perda_maxima_retomada=0.07||0.01||0.01||0.2||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivation=30||20||5.000000||80||Y
+InpTrailingActivationMax=16||5||1||120||Y
+InpTrailingStep=690||50||20.000000||800||Y
+InpTrailingATRMult=2.2||0.1||0.1||5.000000||Y
+InpATR_Period=94||14||5||140||Y

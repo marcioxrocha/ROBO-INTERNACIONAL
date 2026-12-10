@@ -1,0 +1,67 @@
+; CCI v28 XAU daytrade - horarios = indice ENUM_TIMES_XAU (hora*12+min/5), hora do SERVIDOR
+; this file contains input parameters for testing/optimizing CCI expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; Dados do bot
+intervalo_tempo_grafico=5||1||0||5||Y
+qtd=0.01||1||1||10||N
+magic_number=3028||1||1||10||N
+; Indicadores
+entrada1=2.0||1||0.5||10||Y
+entrada2=3.5||1||0.5||10||Y
+entrada3=4.0||1||0.5||10||Y
+entrada4=6.0||1||0.5||10||Y
+rsi_valor1=20||0.0||10.0||100.0||Y
+rsi_valor2=30||0.0||10.0||100.0||Y
+media1=70||10||20||500||Y
+cci_media=8||2||1||30||Y
+cci_period=330||10||20||500||Y
+rsi_period1=230||10||20||500||Y
+rsi_period2=250||10||20||500||Y
+; --- Controle de Risco Diario ---
+saidaTP1=540||20||20||600||Y
+saidaSL2=97.5||20||2.5||150||Y
+saidaTP2=320||20||20||600||Y
+saidaTP3=320||20||20||600||Y
+saidaSL4=92.5||20||2.5||150||Y
+saidaTP4=160||20||20||600||Y
+; --- Controle de Risco Diario ---
+ganho_maximo_diario=-1||200||50||6000||N
+perda_maxima_diaria=35||25||5||100||Y
+inp_maximo_abertos=-1||5||1||50||N
+; Hor?rios
+entradas_asia_inicio=15||0||1||287||N
+entradas_asia_fim=108||0||1||287||N
+entradas_inicio=113||0||1||287||N
+entradas_fim=164||0||1||287||N
+fechamento_dia=282||0||1||287||N
+; --- Slippage ---
+InpSlippage=30||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; AUTO Contratos
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=10||16.0||1.600000||160.000000||N
+saldo_inicial=10000||1000.0||100.000000||10000.000000||N
+perda_maxima=6000||300.0||30.000000||3000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+perdas_consecutivas=2||2||1||20||N
+contratos_fator=0.12||0.01||0.01||0.200000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+perc_perda_maxima=0.25||0.05||0.05||0.5||N
+perc_perda_maxima_retomada=0.07||0.01||0.01||0.2||N
+backtest=true||false||0||true||N
+; PAR?METROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingStopStart=6||1||1||30||Y
+InpTrailingStopLimit=1||1||1||30||Y
+InpTrailingStopDiff1=28||1||1||30||Y
+InpTrailingStopDiff2=74||20||2||80||Y
+InpTrailingStopMaxTime=7400||0||200||10000||Y

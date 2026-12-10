@@ -1,0 +1,8 @@
+== WIN$ m1 ohlc 2026-01-02 -> 2026-10-27 (GERENCIAVEIS com InpStopDiarioGerente=1000000000, confirmado no journal do tester)
+CCI - v24: OK | homolog trades=553 lucro=5327.8 | ger stop 1e9 trades=553 lucro=5327.8
+DELTA - v23: OK | homolog trades=75 lucro=-2454.0 | ger stop 1e9 trades=75 lucro=-2454.0
+DELTA - v24: OK | homolog trades=280 lucro=998.4 | ger stop 1e9 trades=280 lucro=998.4
+QUEN - v34: OK | homolog trades=244 lucro=-2482.4 | ger stop 1e9 trades=244 lucro=-2482.4
+ROMEO - v13: OK | homolog trades=611 lucro=4187.4 | ger stop 1e9 trades=611 lucro=4187.4
+TANGO - v3: OK | homolog trades=75 lucro=7649.6 | ger stop 1e9 trades=75 lucro=7649.6
+RESULTADO: APROVADO

@@ -1,0 +1,177 @@
+{
+ "ativo": "WIN$",
+ "simbolos_deals": [
+  "WIN$"
+ ],
+ "ordens_por_estado": {
+  "sell limit|filled": 3227,
+  "buy|filled": 3227,
+  "buy limit|filled": 4487,
+  "sell|filled": 4487,
+  "buy limit|canceled": 594,
+  "sell limit|canceled": 1822
+ },
+ "max_simultaneas": 15,
+ "geral": {
+  "trades": 7714,
+  "contratos": 7714.0,
+  "bruto": 19637.8,
+  "custo": 3934.14,
+  "liquido": 15703.66,
+  "por_saida": {
+   "tp": {
+    "n": 1,
+    "bruto": 442.8
+   },
+   "sl": {
+    "n": 7015,
+    "bruto": 26504.2
+   },
+   "tempo": {
+    "n": 698,
+    "bruto": -7309.2
+   }
+  }
+ },
+ "dist_sl_media": 702.4,
+ "dist_tp_media": 2572.3,
+ "contratos_por_trade": 1.0,
+ "tempo_alem_do_alvo": {
+  "n": 0,
+  "bruto": 0
+ },
+ "por_ano": {
+  "2021": {
+   "trades": 222,
+   "contratos": 222.0,
+   "bruto": 467.4,
+   "custo": 113.22,
+   "liquido": 354.18,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 204,
+     "bruto": 714.6
+    },
+    "tempo": {
+     "n": 18,
+     "bruto": -247.2
+    }
+   }
+  },
+  "2022": {
+   "trades": 1443,
+   "contratos": 1443.0,
+   "bruto": 11054.6,
+   "custo": 735.93,
+   "liquido": 10318.67,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 1358,
+     "bruto": 10510.4
+    },
+    "tempo": {
+     "n": 85,
+     "bruto": 544.2
+    }
+   }
+  },
+  "2023": {
+   "trades": 1561,
+   "contratos": 1561.0,
+   "bruto": 5175.8,
+   "custo": 796.11,
+   "liquido": 4379.69,
+   "por_saida": {
+    "tp": {
+     "n": 1,
+     "bruto": 442.8
+    },
+    "sl": {
+     "n": 1450,
+     "bruto": 6475.0
+    },
+    "tempo": {
+     "n": 110,
+     "bruto": -1742.0
+    }
+   }
+  },
+  "2024": {
+   "trades": 1778,
+   "contratos": 1778.0,
+   "bruto": 723.8,
+   "custo": 906.78,
+   "liquido": -182.98,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 1598,
+     "bruto": 3685.6
+    },
+    "tempo": {
+     "n": 180,
+     "bruto": -2961.8
+    }
+   }
+  },
+  "2025": {
+   "trades": 1597,
+   "contratos": 1597.0,
+   "bruto": -2143.0,
+   "custo": 814.47,
+   "liquido": -2957.47,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 1398,
+     "bruto": 350.2
+    },
+    "tempo": {
+     "n": 199,
+     "bruto": -2493.2
+    }
+   }
+  },
+  "2026": {
+   "trades": 1113,
+   "contratos": 1113.0,
+   "bruto": 4359.2,
+   "custo": 567.63,
+   "liquido": 3791.57,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 1007,
+     "bruto": 4768.4
+    },
+    "tempo": {
+     "n": 106,
+     "bruto": -409.2
+    }
+   }
+  }
+ },
+ "dias": 1027,
+ "dias_neg": 507,
+ "pior_dia": -1061.85,
+ "pior_dia_data": "08/07/2022",
+ "maior_trade": 442.8,
+ "liquido_sem_top3": 14607.99
+}

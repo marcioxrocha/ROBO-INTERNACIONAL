@@ -1,0 +1,14 @@
+== WIN$ m1 ohlc 2026-01-02 -> 2026-10-27
+CCI - v24: OK | homolog trades=553 lucro=5327.8 | ger stop0 trades=553 lucro=5327.8 | simbolo=WIN$/WIN$
+    com stop 100: trades=505 lucro=3533.2 PF=1.5071 ddEq%=17.06
+DELTA - v23: OK | homolog trades=75 lucro=-2454.0 | ger stop0 trades=75 lucro=-2454.0 | simbolo=WIN$/WIN$
+    com stop 250: trades=61 lucro=-2498.0 PF=0.3424 ddEq%=97.47
+DELTA - v24: OK | homolog trades=280 lucro=998.4 | ger stop0 trades=280 lucro=998.4 | simbolo=WIN$/WIN$
+    com stop 250: trades=278 lucro=916.0 PF=1.1233 ddEq%=46.8
+QUEN - v34: OK | homolog trades=244 lucro=-2482.4 | ger stop0 trades=244 lucro=-2482.4 | simbolo=WIN$/WIN$
+    com stop 130: trades=250 lucro=-2495.2 PF=0.6662 ddEq%=96.8
+ROMEO - v13: OK | homolog trades=611 lucro=4187.4 | ger stop0 trades=611 lucro=4187.4 | simbolo=WIN$/WIN$
+    com stop 109: trades=558 lucro=-833.6 PF=0.9493 ddEq%=67.91
+TANGO - v3: OK | homolog trades=75 lucro=7649.6 | ger stop0 trades=75 lucro=7649.6 | simbolo=WIN$/WIN$
+    com stop 250: trades=75 lucro=5837.8 PF=2.1357 ddEq%=50.96
+RESULTADO: APROVADO

@@ -1,0 +1,42 @@
+; FALCON v5 - configs/2 = set do teste scalper 06/12 (M1/M5/M15/M30/H1, ticks reais 2026, US$300 USD): padrao do roteiro, trailing TANGO OFF
+; Grafico H4 ou D1 (o robo usa o timeframe do grafico). Testador: deposito em USD.
+; XM BTCUSD: 2 digitos, 1 point = US$0,01 de preco; spread normal 4000-5000 points.
+;
+; === Gestao de Risco ===
+InpRiskPercent=1.5||0.5||0.5||3.0||N
+InpRiscoSobreEquity=false||false||0||true||N
+InpPayoffRatio=3.0||1.5||0.5||4.0||N
+InpRecusarRiscoAcima=true||false||0||true||N
+InpToleranciaRisco=1.0||1.0||0.5||3.0||N
+; === Caixote / Volatilidade ===
+InpPeriodoATR=14||10||2||20||N
+InpPeriodoMediaATR=20||10||5||40||N
+InpFatorCompressaoATR=0.85||0.7||0.05||1.0||N
+InpBarrasCaixote=10||5||1||20||N
+InpFatorLarguraCaixa=2.5||1.5||0.25||4.0||N
+; === Ignicao / Exaustao ===
+InpFatorIgnicao=1.3||1.0||0.1||2.0||N
+InpCorpoMinimo=0.55||0.4||0.05||0.75||N
+InpBarrasExaustao=20||10||5||40||N
+InpPeriodoMMExaustao=20||10||5||50||N
+InpFatorEsticada=3.0||1.5||0.5||5.0||N
+InpFiltroExaustao=true||false||0||true||N
+; === Saidas ===
+InpModoStop=0||0||1||1||N
+InpFolgaStopATR=0.2||0.0||0.1||0.5||N
+InpUsarTrailingStop=false||false||0||true||N
+InpGatilhoBreakevenR=1.5||1.0||0.25||2.5||N
+InpTrailingEstrutural=true||false||0||true||N
+InpTrailingBarras=3||2||1||10||N
+; === Execucao ===
+InpMaxSpreadPoints=6000||4000||1000||10000||N
+InpMagicNumber=202605||202605||1||202605||N
+InpDesvioPontos=1000||500||500||3000||N
+InpLogDetalhado=true||false||0||true||N
+; === PARAMETROS DE TRAILING STOP (TANGO v7) - points, 1 point = US$0,01 ===
+InpTrailingStop=false||false||0||true||N
+InpTrailingStopStart=200000||100000||50000||400000||N
+InpTrailingStopLimit=550000||300000||50000||800000||N
+InpTrailingStopDiff1=100000||50000||25000||200000||N
+InpTrailingStopDiff2=200000||100000||50000||400000||N
+InpTrailingPorCandle=true||false||0||true||N

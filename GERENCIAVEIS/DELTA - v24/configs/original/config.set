@@ -1,0 +1,61 @@
+; saved on 2026.10.27 08:28:23
+; this file contains input parameters for testing/optimizing DELTA expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; --- Configurações do Bot ---
+InpTimeframe=1||1||0||15||Y
+qtd=1||1||1||10||N
+InpMagicNumber=4024||10001010||1||100010100||N
+; --- Estratégia Z-Score (Correlação) ---
+InpSimboloCorrelacao=WDO$
+InpPeriodoZScore=95||20||5||200||Y
+InpSinalSensibilidade=0.9||0.8||0.1||5.0||Y
+InpBuyDistanciaLimite=100||20.0||20.0||600.0||Y
+InpSellDistanciaLimite=560||20.0||20.0||600.0||Y
+InpMaxAlemMercado=0||0||50||600||Y
+InpModoOperacao=0||0||1||1||Y
+; --- Gestão de Risco (Em Pontos) ---
+InpBuyStopLoss=450||300.0||50.0||1300.0||Y
+InpBuyTakeProfit=3000||300.0||100.0||4000.0||Y
+InpSellStopLoss=1200||300.0||50.0||1300.0||Y
+InpSellTakeProfit=2900||300.0||100.0||4000.0||Y
+; Horários
+somente_entrada1=false||false||0||true||Y
+entrada1_inicio=12||12||0||18||Y
+entrada1_termino=33||24||0||36||Y
+entrada2_inicio=65||60||0||66||Y
+entrada2_termino=78||72||0||90||Y
+termino=98||90||0||105||Y
+; --- Slippage ---
+InpSlippage=10||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||2||1||20||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; --- AUTO Contratos (BaseBot) ---
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=4||16.0||1.600000||160.000000||N
+saldo_inicial=4000||1000.0||100.000000||10000.000000||N
+perda_maxima=4000||4000.0||400.000000||40000.000000||N
+slRef=300||0.0||0.000000||0.000000||N
+tpRef=300||0.0||0.000000||0.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+ganhos_consecutivos=2||2||1||20||N
+perdas_consecutivas=0||2||1||20||N
+contratos_fator=0.7||0.01||0.01||0.3||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+perc_perda_maxima=0.25||0.05||0.05||0.5||N
+perc_perda_maxima_retomada=0.05||0.01||0.01||0.2||N
+salva_dados_backtest=false||false||0||true||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=95||5.0||1.0||100||Y
+InpTrailingActivationMult=6.4||2.0||0.200000||20.000000||Y
+InpTrailingSLProfitMove=1540||200.0||20.000000||2000.000000||Y
+InpTrailingPorCandle=true||false||0||true||Y

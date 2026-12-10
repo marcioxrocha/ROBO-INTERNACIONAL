@@ -1,0 +1,72 @@
+; saved on 2026.10.18 10:35:35
+; this file contains input parameters for testing/optimizing ROMEO expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; === Bot ===
+InpHTF=16385||16385||0||32769||N
+InpLTF=1||1||0||16385||N
+InpMagic=17012||1708||1||17080||N
+InpLots=1||1.0||0.100000||10.000000||N
+; === Estrutura / Order Block ===
+InpSwingLookback=5||5||5||100||N
+InpHTF_BarsScan=370||50||10||500||N
+InpLTF_BarsScan=430||10||10||500||N
+InpImpulseFactor=0.4||0.1||0.1||4.0||N
+InpATR_Period=99||9||5||200||N
+; === Checklist SMC ===
+InpRequireFVG=false||false||0||true||N
+InpRequireBOS=true||false||0||true||N
+InpRequireLiquidity=true||false||0||true||N
+; === Saida / Stops ===
+InpRR_TakeProfit=2.8||2.0||0.2||8.0||N
+InpUseLiquidityTP=false||false||0||true||N
+InpSL_BufferPoints=450||10||10||500||N
+InpMaxOB_AgeBars=330||10||10||500||N
+InpMitigationToleranceP=1460||200||35||1500||N
+InpBuyEntry=69||30.0||3.0||300.0||N
+InpSellEntry=285||30.0||3.0||300.0||N
+; --- Slippage ---
+InpSlippage=10||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; --- Horario ---
+termino=72||72||0||105||N
+; --- Controle de Risco Diario ---
+ganho_maximo_diario=799||-1.0||100.0||6000.0||N
+perda_maxima_diaria=109||-1.0||10.0||300.0||N
+inp_maximo_abertos=9||1||1||10||N
+; AUTO Contratos
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=8||8.0||0.800000||80.000000||N
+saldo_inicial=10000||10000.0||1000.000000||100000.000000||N
+perda_maxima=6000||6000.0||600.000000||60000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+perdas_consecutivas=2||2||1||20||N
+contratos_fator=0.04||0.04||0.004000||0.400000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+salva_dados_backtest=false||false||0||true||N
+perc_perda_maxima=0.2||0.2||0.020000||2.000000||N
+perc_perda_maxima_retomada=0.03||0.03||0.003000||0.300000||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=76||5.0||1.0||80.0||Y
+InpTrailingActivationMult=6.2||1.0||0.2||10.0||Y
+InpTrailingSLProfitMove=500||20.0||10.0||700.0||Y
+; FILTRO DE HORARIO DE ENTRADA (v8)
+InpFiltroHorario=false||false||0||true||N
+InpHoraBloqueioInicio=15||9||1||17||N
+InpHoraBloqueioFim=13||10||1||18||N
+; OTIMIZACAO (v8)
+InpCustoPorTrade=0.51||0.51||0.051000||5.100000||N
+InpMinTradesOtim=1420||150||1||1500||N
+; BLOQUEIO APOS TROCA DE CONTRATO (v10/v11)
+InpBloqueioRolagem=true||false||0||true||N
+InpBarrasBloqueioRolagem=4||0||1||10||N

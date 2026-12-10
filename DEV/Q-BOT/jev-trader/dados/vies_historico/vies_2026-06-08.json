@@ -1,0 +1,16 @@
+{
+  "data": "2026-06-08",
+  "vies": "baixa",
+  "forca": "forte",
+  "nota_tradingagents": "Sell",
+  "ticker": "WINM26",
+  "resumo": "…reversão à média passaria a dominar); RSI cruzando acima de 35 com histograma do MACD encolhendo; ou um catalisador fundamental positivo confirmado (fiscal, Copom, fluxo estrangeiro) que o lado bear deveria ter trazido e não trouxe. Registro explícito: o lado urso do debate não foi entregue, então esta decisão se apoia no quadro técnico e nos fatos citados pelo próprio bull, não em uma tese bear fundamentada — qualquer informação fundamental nova deve ser checada antes da execução. **Price Target**: 173000.0 **Time Horizon**: Intradiário (1 sessão); zerar antes do fechamento (17:00-18:00 BRT)",
+  "tese_touro": "… = R$1.660/contrato. - **Invalidação:** fechamento abaixo de 175.500 com volume — aí sim o bear tem razão, e saímos. **Relação risco/retorno no alvo 2: ~1:10. No alvo 3: ~1:16.** --- ## Fechamento: o urso está certo sobre o passado, errado sobre o futuro Caro urso, você fez um trabalho impecável descrevendo **o que já aconteceu**. O WINM26 caiu. Os indicadores estão baixistas. O momentum é negativo. Parabéns — você leu o gráfico. Mas trading não é sobre o que aconteceu. É sobre **o que está precificado versus o que pode acontecer**. E o que está precificado no WINM26 hoje é **catástrofe**. RSI em 28, preço na banda inferior, 15,9% de queda, sem catalisador negativo confirmado, contrato a 9 dias do vencimento com rolagem em curso. Isso não é um mercado para vender — é um mercado para **comprar o pânico de quem vendeu tarde**. A assimetria está do lado comprador. O risco é definido e pequeno. O potencial de repique é enorme. E o gatilho pode ser tão simples quanto **um dia de fluxo estrangeiro positivo ou uma abertura benigna em Wall Street**. **Viés bull para WINM26: comprado em suporte, com stop curto e alvos ambiciosos. O urso que insistir em vender aqui está vendendo o fundo — e vai cobrir mais caro.** Agora me responda, urso: **o que exatamente, nos dados disponíveis, justifica vender um ativo que já caiu 15,9% e está com RSI em 28, sem nenhuma notícia negativa confirmada?** Porque até agora, tudo que você me mostrou é o preço de ontem. E ontem não paga o trade de amanhã.",
+  "tese_urso": "Bear Analyst:",
+  "agenda_dia": "",
+  "modelos": {
+    "deep": "deepseek/deepseek-v4.1-flash",
+    "quick": "deepseek/deepseek-v4.1-flash"
+  },
+  "gerado_em": "2026-09-25T02:04:14"
+}

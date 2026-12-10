@@ -1,0 +1,69 @@
+; saved on 2026.09.07 00:31:45
+; this file contains input parameters for testing/optimizing FIBO expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; --- Configurações do Bot ---
+intervalo_tempo_grafico=3||3||0||15||N
+InpMacroTimeframe=16385||16385||0||32769||N
+magic_number=6022||0||1||10||N
+qtd=1||1||1||5||N
+; --- SMC / Estrutura ---
+InpSwingLookback=300||100||50||300||Y
+InpSwingStrength=2||2||1||4||Y
+InpPOILookback=120||80||40||200||Y
+InpRequireLiquiditySweep=false||false||0||true||Y
+InpEqualLevelTolPts=250||100.0||50.0||800.0||Y
+InpRequireFVGOnChoCh=false||false||0||true||Y
+InpChoChMinDisplacePts=1000||200||100||3000||Y
+InpSplitOTE=true||false||0||true||Y
+InpPOIArmedCandles=35||10||5||40||Y
+InpMinValidSwingsBias=2||1||1||2||Y
+InpAllowTrendContinuation=false||false||0||true||Y
+InpDiagnosticLog=6||0||1||10||N
+; --- Playbooks de Entrada (gatilhos paralelos) ---
+InpEnablePlaybook1=true||false||0||true||Y
+InpEnablePlaybook2=true||false||0||true||Y
+InpEnablePlaybook3=false||false||0||true||Y
+InpImpulseLookback=30||10||5||40||Y
+InpImpulseMinPts=800||200||100||3000||Y
+InpImpulseRetraceMin=0.5||0.3||0.1||0.6||Y
+InpImpulseRetraceMax=0.75||0.7||0.05||0.95||Y
+InpPB2RequireMacroAlign=false||false||0||true||Y
+; --- Risco e Gestão ---
+InpBreakEvenOnT1=false||false||0||true||Y
+InpBreakEvenOnMicroBOS=false||false||0||true||Y
+InpStopBufferPts=30||20.0||10.0||300.0||Y
+; --- Horários ---
+somente_entrada1=false||false||0||true||N
+entrada1_inicio=0||0||0||18||N
+entrada1_termino=24||24||0||36||N
+entrada2_inicio=66||66||0||72||N
+entrada2_termino=84||84||0||90||N
+termino=90||90||0||105||N
+; --- Slippage / Execução ---
+InpSlippage=10||0||1||10||N
+InpSlippageMin=0||0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=3||0||1||10||N
+perde_tantas_ordens=1||0||1||10||N
+isbacktest=false||false||0||true||N
+; --- AUTO Contratos ---
+calculaContratos=0||false||0||true||N
+fake_order=-1||0||1||10||N
+maximoContratos=16||1||1||32||N
+saldo_inicial=1000||0||0.000000||0.000000||N
+perda_maxima=-2000||0||0.000000||0.000000||N
+perda_maxima_perc=0.5||0||0.000000||0.000000||N
+perdas_consecutivas=2||1||1||5||N
+contratos_fator=0.02||0||0.000000||0.000000||N
+to_currency=0.2||0||0.000000||0.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+salva_dados_backtest=false||false||0||true||N
+perc_perda_maxima=0.2||0||0.000000||0.000000||N
+perc_perda_maxima_retomada=0.03||0||0.000000||0.000000||N
+backtest=true||false||0||true||N
+; --- PARÂMETROS DE TRAILING STOP ---
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=5||5||1||100||Y

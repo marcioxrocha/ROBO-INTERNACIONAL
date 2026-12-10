@@ -1,0 +1,63 @@
+{
+ "dados_reais": {
+  "deposito": 2600.0,
+  "trades": 610,
+  "bruto": 1626.0,
+  "liquido": 1314.9,
+  "custo_por_trade": 0.51,
+  "queda_max_liq_rs": 213.14,
+  "queda_max_liq_pct": 7.5,
+  "meses": 4,
+  "meses_positivos": 4,
+  "por_ano": {
+   "2026": {
+    "bruto": 1626.0,
+    "trades": 610,
+    "liquido": 1314.9
+   }
+  }
+ },
+ "2021-2026": {
+  "deposito": 2600.0,
+  "trades": 7939,
+  "bruto": 33963.0,
+  "liquido": 29914.11,
+  "custo_por_trade": 0.51,
+  "queda_max_liq_rs": 898.93,
+  "queda_max_liq_pct": 13.5,
+  "meses": 60,
+  "meses_positivos": 53,
+  "por_ano": {
+   "2021": {
+    "bruto": 2514.0,
+    "trades": 468,
+    "liquido": 2275.32
+   },
+   "2022": {
+    "bruto": 8790.4,
+    "trades": 1953,
+    "liquido": 7794.37
+   },
+   "2023": {
+    "bruto": 7648.2,
+    "trades": 1610,
+    "liquido": 6827.1
+   },
+   "2024": {
+    "bruto": 5023.4,
+    "trades": 1228,
+    "liquido": 4397.12
+   },
+   "2025": {
+    "bruto": 2581.0,
+    "trades": 1176,
+    "liquido": 1981.24
+   },
+   "2026": {
+    "bruto": 7406.0,
+    "trades": 1504,
+    "liquido": 6638.96
+   }
+  }
+ }
+}

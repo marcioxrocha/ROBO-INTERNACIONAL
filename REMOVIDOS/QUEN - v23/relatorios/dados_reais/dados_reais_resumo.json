@@ -1,0 +1,18 @@
+{
+ "deposito": 2600.0,
+ "trades": 1090,
+ "bruto": 4557.0,
+ "liquido": 4001.1,
+ "custo_por_trade": 0.51,
+ "queda_max_liq_rs": 893.06,
+ "queda_max_liq_pct": 28.1,
+ "meses": 4,
+ "meses_positivos": 3,
+ "por_ano": {
+  "2026": {
+   "bruto": 4557.0,
+   "trades": 1090,
+   "liquido": 4001.1
+  }
+ }
+}

@@ -1,0 +1,46 @@
+# ============================================================
+#  Camada lenta (TradingAgents / Tauric Research)
+#  Roda 1x por dia antes da abertura e grava o viés diário
+#  em ..\jev-trader\dados\vies.json, que o motor Rust lê.
+# ============================================================
+
+# Ativo analisado: WIN (mini índice B3). O código do contrato muda a cada 2 meses
+# (WINJ26, WINM26, WINQ26, WINV26...); o gerar_vies.py calcula sozinho o contrato
+# vigente em cada data (vencimento: quarta-feira mais próxima do dia 15 dos meses pares).
+# Preços e indicadores vêm do histórico do MT5 (historico_win); se ele não cobrir a
+# data, usa o Ibovespa à vista (^BVSP) do Yahoo como aproximação.
+ticker = "WIN"
+historico_win = "../jev-trader/dados/historico_WIN.csv"
+# troca para o próximo contrato N dias corridos antes do vencimento (liquidez migra antes)
+dias_rolagem = 2
+
+# Analistas da mesa (TradingAgents): market, social, news, fundamentals.
+# "fundamentals" não faz sentido para índice/ETF, por isso fica de fora.
+# "social" foi removido: usa Reddit/StockTwits, que bloqueiam (erro 429/404) e deixam tudo lento.
+analistas = ["market", "news"]
+
+# LLMs via OpenRouter (mesma chave da Jev: variável OPENROUTER_API_KEY).
+# deep  = pesquisadores touro/urso, gestor de pesquisa e de portfólio
+# quick = analistas e trader
+provedor    = "openrouter"
+modelo_deep  = "deepseek/deepseek-v4.1-flash"   # barato para testes longos; troque por um melhor depois
+modelo_quick = "deepseek/deepseek-v4.1-flash"
+
+rodadas_debate = 1    # rodadas touro × urso (mais rodadas = mais custo)
+rodadas_risco  = 1    # rodadas do time de risco
+idioma         = "Portuguese"
+
+# Onde gravar o viés (relativo a esta pasta)
+saida_vies = "../jev-trader/dados/vies.json"
+# Relatório completo do dia, para você ler
+pasta_relatorios = "relatorios"
+
+# Calendário econômico exportado pelo EA JevBridge (vazio = pasta padrão
+# %APPDATA%\MetaQuotes\Terminal\Common\Files\jevbridge\calendario.json)
+calendario_json = ""
+
+# Tamanho máximo de cada tese enviada à Jev (caracteres)
+max_chars_tese = 1500
+
+# Estimativa de custo por dia (US$) para o modo histórico (--de/--ate). Ajuste pelo painel do OpenRouter.
+custo_estimado_usd_dia = 0.04

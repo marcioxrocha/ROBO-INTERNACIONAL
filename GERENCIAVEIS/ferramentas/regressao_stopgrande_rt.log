@@ -1,0 +1,33 @@
+[18:00:08] INICIO CCIv24_HOMOLOG_rt
+[18:01:36] FIM CCIv24_HOMOLOG_rt => CCIv24_HOMOLOG_rt | lucro=1886,00 | PF=1,5356 | trades=212 | ddEq%=9,90 | balMin=2221,00
+[18:01:36] INICIO CCIv24_GER_STOP0_rt
+[18:03:12] FIM CCIv24_GER_STOP0_rt => CCIv24_GER_STOP0_rt | lucro=1886,00 | PF=1,5356 | trades=212 | ddEq%=9,90 | balMin=2221,00
+[18:03:12] INICIO DELTAv23_HOMOLOG_rt
+[18:04:29] FIM DELTAv23_HOMOLOG_rt => DELTAv23_HOMOLOG_rt | lucro=11266,00 | PF=2,3466 | trades=188 | ddEq%=11,97 | balMin=2600,00
+[18:04:29] INICIO DELTAv23_GER_STOP0_rt
+[18:05:45] FIM DELTAv23_GER_STOP0_rt => DELTAv23_GER_STOP0_rt | lucro=11266,00 | PF=2,3466 | trades=188 | ddEq%=11,97 | balMin=2600,00
+[18:05:45] INICIO DELTAv24_HOMOLOG_rt
+[18:07:02] FIM DELTAv24_HOMOLOG_rt => DELTAv24_HOMOLOG_rt | lucro=3422,00 | PF=1,9264 | trades=103 | ddEq%=20,23 | balMin=2289,00
+[18:07:02] INICIO DELTAv24_GER_STOP0_rt
+[18:08:28] FIM DELTAv24_GER_STOP0_rt => DELTAv24_GER_STOP0_rt | lucro=3422,00 | PF=1,9264 | trades=103 | ddEq%=20,23 | balMin=2289,00
+[18:08:28] INICIO QUENv34_HOMOLOG_rt
+[18:09:35] FIM QUENv34_HOMOLOG_rt => QUENv34_HOMOLOG_rt | lucro=946,00 | PF=1,1568 | trades=121 | ddEq%=67,36 | balMin=1399,00
+[18:09:35] INICIO QUENv34_GER_STOP0_rt
+[18:10:52] FIM QUENv34_GER_STOP0_rt => QUENv34_GER_STOP0_rt | lucro=946,00 | PF=1,1568 | trades=121 | ddEq%=67,36 | balMin=1399,00
+[18:10:52] INICIO ROMEOv13_HOMOLOG_rt
+[18:11:58] FIM ROMEOv13_HOMOLOG_rt => ROMEOv13_HOMOLOG_rt | lucro=7999,00 | PF=1,9622 | trades=191 | ddEq%=31,32 | balMin=2159,00
+[18:11:58] INICIO ROMEOv13_GER_STOP0_rt
+[18:13:15] FIM ROMEOv13_GER_STOP0_rt => ROMEOv13_GER_STOP0_rt | lucro=7999,00 | PF=1,9622 | trades=191 | ddEq%=31,32 | balMin=2159,00
+[18:13:15] INICIO TANGOv3_HOMOLOG_rt
+[18:14:32] FIM TANGOv3_HOMOLOG_rt => TANGOv3_HOMOLOG_rt | lucro=5840,00 | PF=3,7810 | trades=39 | ddEq%=8,67 | balMin=2465,00
+[18:14:32] INICIO TANGOv3_GER_STOP0_rt
+[18:15:58] FIM TANGOv3_GER_STOP0_rt => TANGOv3_GER_STOP0_rt | lucro=5840,00 | PF=3,7810 | trades=39 | ddEq%=8,67 | balMin=2465,00
+RUN_GENERIC COMPLETO
+== WIN@R real ticks 2026-06-18 -> 2026-10-27
+CCI - v24: OK | homolog trades=212 lucro=1886.0 | ger stop0 trades=212 lucro=1886.0 | simbolo=WIN@R/WIN@R
+DELTA - v23: OK | homolog trades=188 lucro=11266.0 | ger stop0 trades=188 lucro=11266.0 | simbolo=WIN@R/WIN@R
+DELTA - v24: OK | homolog trades=103 lucro=3422.0 | ger stop0 trades=103 lucro=3422.0 | simbolo=WIN@R/WIN@R
+QUEN - v34: OK | homolog trades=121 lucro=946.0 | ger stop0 trades=121 lucro=946.0 | simbolo=WIN@R/WIN@R
+ROMEO - v13: OK | homolog trades=191 lucro=7999.0 | ger stop0 trades=191 lucro=7999.0 | simbolo=WIN@R/WIN@R
+TANGO - v3: OK | homolog trades=39 lucro=5840.0 | ger stop0 trades=39 lucro=5840.0 | simbolo=WIN@R/WIN@R
+RESULTADO: APROVADO

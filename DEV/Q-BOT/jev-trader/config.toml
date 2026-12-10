@@ -1,0 +1,117 @@
+# ============================================================
+#  jev-trader — configuração
+#  Valores em R$ e pontos do WIN. Linhas com # são comentários.
+# ============================================================
+
+[conta]
+capital_inicial      = 10000.0   # R$
+risco_por_trade_pct  = 1.0       # % do capital arriscado em cada trade (até o stop)
+
+# Perda máxima diária (OPCIONAL). Comente as duas linhas para operar sem limite.
+# Se as duas estiverem ativas, vale a menor.
+perda_diaria_max_pct = 3.0       # % do capital no início do dia
+# perda_diaria_max_brl = 300.0   # R$
+
+max_contratos            = 10     # teto por operação
+margem_por_contrato_brl  = 150.0  # margem de day trade da sua corretora (confira!)
+custo_por_contrato_brl   = 0.50   # corretagem + emolumentos, por contrato, por lado
+slippage_pts             = 5      # derrapagem assumida por lado (1 tick)
+capital_fonte            = "config"  # "config" = capital virtual acima | "mt5" = patrimônio da conta
+parar_se_capital_abaixo_pct = 50.0   # robô para se o capital cair abaixo disso
+
+[ativo]
+simbolo     = "WIN$"   # use o mesmo símbolo do gráfico onde o EA roda (WIN$ ou WINZ26…)
+valor_ponto = 0.20     # R$ por ponto por contrato (B3)
+tick        = 5        # variação mínima em pontos
+timeframe_min = 5      # tempo gráfico em minutos: o EA deve rodar no gráfico M5
+
+[estrategia]
+# Estratégia escolhida com 5 anos de candles M1 do WIN$ (24/09/2021–06/07/2026): `otimizar` e
+# `otimizar --refinar`, treino até 03/12/2024 e validação depois. Candidata para DEMO, não garantia.
+decisor         = "regras"      # "regras" (local, grátis) | "jev" | "jev_sombra" (regras decidem, Jev só é registrada)
+modo_regras     = "tendencia"   # tendencia | reversao | rompimento
+stop_atr_mult   = 2.0        # stop = 2,0 × ATR(14)…
+stop_min_pts    = 100        # …limitado entre 100
+stop_max_pts    = 400        # …e 400 pontos
+alvo_rr         = 0          # 0 = sem alvo fixo (sai pelo stop móvel, stop ou horário)
+prob_min        = 0.60       # probabilidade mínima da direção
+conviccao_min   = 5.0        # convicção mínima (0–10)
+alinhado_min    = 0.70       # prob. mínima de estar alinhado ao viés diário
+max_trades_dia  = 6
+inicio_entradas = "09:15"
+fim_entradas    = "17:30"
+zerar_as        = "17:50"    # confira o horário de fechamento vigente da B3
+cooldown_candles = 3
+breakeven_r      = 0      # leva o stop à entrada ao atingir N× o risco (0 = desliga)
+trailing_r       = 2.0    # stop móvel a 2× o risco atrás do fechamento do candle (0 = desliga)
+max_perdas_seguidas = 0   # para no dia após N perdas seguidas (0 = desliga)
+filtro_range_dia_atr = 8  # só entra se a amplitude do dia já for ≥ 8× o ATR (0 = desliga)
+janelas_bloqueadas = ["12:00-13:30"]   # sem entradas no almoço (menos liquidez)
+# Bloqueio automático pelo calendário econômico do MT5 (exportado pelo EA)
+evento_min_antes       = 10            # sem entradas 10 min antes…
+evento_min_depois      = 15            # …e 15 min depois de cada evento
+evento_importancia_min = 3             # 3 = alta, 2 = moderada
+evento_paises          = ["BR", "US"]
+arquivo_vies    = "dados/vies.json"   # viés diário da camada lenta (opcional)
+
+[jev]
+url           = "https://openrouter.ai/api/alpha/decisions"
+modelo        = "typesafe/jev-1.13"
+api_key_env   = "OPENROUTER_API_KEY"  # nome da variável de ambiente com a chave
+timeout_ms    = 20000       # tempo máximo por chamada (ms); há 3 tentativas
+cache         = "dados/jev_cache.jsonl"
+horizonte_min = 15
+
+[ponte]
+dir         = ""     # vazio = %APPDATA%\MetaQuotes\Terminal\Common\Files\jevbridge
+poll_ms     = 200
+max_idade_s = 180
+
+[simulacao]
+historico_csv       = "dados/historico_WIN.csv"   # exportado pelo EA (modo exportar)
+calendario_csv      = "dados/calendario_historico.csv"   # idem; se existir, o backtest bloqueia eventos
+monte_carlo_rodadas = 2000
+seed                = 42
+pasta_saida         = "saida"
+
+[custos]
+# Premissas para a seção "Custo aproximado de IA" do relatório (não afetam as operações).
+cambio_brl_usd = 5.14                  # PTAX de 23/09/2026; atualize quando quiser
+jev_usd_milhao_entrada = 0.042         # Jev: US$ por milhão de tokens de entrada (saída grátis)
+# Camada lenta (TradingAgents). Preços do OpenRouter por milhão de tokens.
+llm_deep_modelo  = "deepseek/deepseek-v4.1-flash"
+llm_deep_usd_milhao_entrada  = 0.14
+llm_deep_usd_milhao_saida    = 0.42
+llm_quick_modelo = "deepseek/deepseek-v4.1-flash"
+llm_quick_usd_milhao_entrada = 0.14
+llm_quick_usd_milhao_saida   = 0.42
+# Tokens estimados por execução do TradingAgents (3 analistas, 1 rodada de debate e de risco).
+# Depois da primeira semana, ajuste pelo consumo real no painel do OpenRouter.
+ta_tokens_deep_entrada  = 40000
+ta_tokens_deep_saida    = 6000
+ta_tokens_quick_entrada = 150000
+ta_tokens_quick_saida   = 15000
+ta_execucoes_por_dia    = 1
+# Custo fixo de servidor/VPS por mês em R$ (0 = roda no seu PC). Preencha com o valor do seu plano.
+vps_brl_mes = 210
+
+[smc]
+# Estratégia Smart Money Concepts (comando `jev-trader smc` ou TESTE_SMC.bat)
+pivo_m1   = 3        # candles de cada lado para confirmar topo/fundo no M1
+pivo_m15  = 2        # idem no M15 (quebra de estrutura)
+fvg_min_pts = 60     # vazio de preço mínimo no M15 (pontos)
+gap_min_pts = 100    # gap de abertura mínimo (pontos)
+fib_entrada = 0.5    # ordem limitada neste nível da Fibonacci da perna do CHoCH (0.5 a 0.618)
+rr = 3.0             # alvo em múltiplos do risco
+validade_ordem_min = 30     # minutos que a ordem limitada fica ativa
+max_espera_toque_min = 60   # minutos para o CHoCH acontecer depois do toque
+stop_min_pts = 40
+stop_max_pts = 400
+breakeven_r = 1.0           # stop no preço de entrada ao atingir 1× o risco
+trailing_pivo = true        # depois do breakeven, stop de pivô em pivô no M1
+barra_a_barra_r = 3.0       # acima de 3× o risco, stop na mínima/máxima do candle anterior
+exigir_liquidez = true      # exige liquidez varrida antes do toque na zona
+usar_jev = false            # true = a Jev julga cada setup (ou use --jev)
+jev_qualidade_min = 5.0     # nota mínima da Jev (0–10)
+jev_prob_min = 0.5          # prob. mínima de atingir o alvo antes do stop
+usar_vies = true            # opera só a favor do viés do TradingAgents quando existir

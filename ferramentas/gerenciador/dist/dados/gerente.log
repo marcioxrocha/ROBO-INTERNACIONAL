@@ -1,0 +1,52 @@
+2026-10-28 21:05:28,403 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 21:05:28,403 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 21:05:28,403 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 21:05:28,519 INFO painel em http://127.0.0.1:8765/
+2026-10-28 21:29:52,574 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 21:29:52,574 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 21:29:52,574 WARNING analise externa desligada: variavel GERENTE_CHAVE_EXTERNA sem chave; decisao so pela regra
+2026-10-28 21:29:52,630 INFO painel em http://127.0.0.1:8765/
+2026-10-28 21:30:08,755 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 21:30:08,755 WARNING MCP desligado (mcp_url vazio ou variavel MT5_MCP_TOKEN sem token): conta e mercado so pelo exportador
+2026-10-28 21:30:08,755 WARNING analise externa desligada: variavel GERENTE_CHAVE_EXTERNA sem chave; decisao so pela regra
+2026-10-28 21:30:08,773 INFO painel em http://127.0.0.1:8765/
+2026-10-28 22:08:55,272 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 22:08:55,272 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 22:08:55,272 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 22:08:55,330 INFO painel em http://127.0.0.1:8765/
+2026-10-28 22:11:33,009 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 22:11:33,009 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 22:11:33,009 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 22:11:33,061 INFO painel em http://127.0.0.1:8765/
+2026-10-28 22:14:49,466 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 22:14:49,466 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 22:14:49,466 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 22:14:49,582 INFO painel em http://127.0.0.1:8765/
+2026-10-28 22:31:09,919 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 22:31:09,920 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 22:31:09,920 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 22:31:09,979 INFO painel em http://127.0.0.1:8765/
+2026-10-28 23:19:31,112 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 23:19:31,112 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 23:19:31,112 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 23:19:31,166 INFO painel em http://127.0.0.1:8765/
+2026-10-28 23:19:40,915 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-28 23:19:40,916 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-28 23:19:40,916 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-28 23:19:40,977 INFO painel em http://127.0.0.1:8765/
+2026-10-29 00:07:22,525 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-29 00:07:22,525 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-29 00:07:22,525 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-29 00:07:22,588 INFO painel em http://127.0.0.1:8765/
+2026-10-29 19:26:02,532 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-10-29 19:26:02,533 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-10-29 19:26:02,533 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-10-29 19:26:02,557 INFO painel em http://127.0.0.1:8765/
+2026-11-02 17:14:50,501 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-11-02 17:14:50,502 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-11-02 17:14:50,502 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-11-02 17:14:50,578 INFO painel em http://127.0.0.1:8765/
+2026-11-13 13:17:58,453 INFO iniciando papel=LAB login=516479991 pasta=C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\Common\Files\GERENCIADOR\516479991
+2026-11-13 13:17:58,454 INFO conta e mercado pelo MCP em http://127.0.0.1:22346/mcp
+2026-11-13 13:17:58,454 INFO analise externa ativa (https://api.deepseek.com/chat/completions)
+2026-11-13 13:17:58,529 INFO painel em http://127.0.0.1:8765/

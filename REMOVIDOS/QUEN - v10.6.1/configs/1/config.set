@@ -1,0 +1,80 @@
+; saved on 2026.08.23 18:23:40
+; this file contains input parameters for testing/optimizing QUEN expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; Dados do bot
+intervalo_tempo_grafico=1||1||0||15||N
+qtd=1||1||1||10||N
+magic_number=160110601||80000011||1||800000110||N
+; Indicadores
+media1=5||5||10||500||N
+media2=5||5||10||500||N
+media3=165||5||10||500||N
+media4=355||5||10||500||N
+media5=145||5||10||500||N
+media6=485||5||10||500||N
+media7=25||5||10||500||N
+rsi_period1=5||5||10||500||N
+rsi1=15||0||5||100||N
+rsi_period2=85||5||10||500||N
+rsi2=70||0||5||100||N
+rsi_period3=15||5||10||500||N
+rsi3=0||0||5||100||N
+rsi_period4=5||5||10||500||N
+rsi4=30||0||5||100||N
+rsi_period5=5||5||10||500||N
+rsi5=0||0||5||100||N
+rsi_period6=5||5||10||500||N
+rsi6=30||0||5||100||N
+; Controle de Risco
+diffMaxMin=250||20||10||800||N
+entrada1=20||20.0||10.0||150.0||N
+entrada2=30||20.0||10.0||150.0||N
+entrada3=50||20.0||10.0||150.0||N
+entrada4=70||20.0||10.0||150.0||N
+entrada5=130||20.0||10.0||150.0||N
+saidaTP1=1300||200.0||50.0||3000.0||N
+saidaSL1=450||200.0||25.0||1000.0||N
+saidaTP2=1800||200.0||50.0||3000.0||N
+saidaSL2=300||200.0||25.0||1000.0||N
+; --- Controle de Risco Diario ---
+maximoPosicoesAbertas=5||1||1||5||N
+ganho_maxima_diario=1399||-1.0||200.0||5000.0||N
+perda_maxima_diaria=579||-1.0||20.0||600.0||N
+; Horários
+inicio1=1||0||0||18||N
+termino1=100||18||0||105||N
+inicio2=14||0||0||18||N
+termino2=100||18||0||105||N
+inicio3=19||0||0||36||N
+termino3=28||18||0||105||N
+inicio4=7||0||0||36||N
+termino4=100||18||0||105||N
+termino=100||60||0||105||N
+; --- Slippage ---
+InpSlippage=10||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; AUTO Contratos
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=16||16.0||1.600000||160.000000||N
+perda_maxima=100||500.0||50.000000||5000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+ganhos_consecutivos=3||2||1||20||N
+perdas_consecutivas=-1||2||1||20||N
+contratos_fator=0.06||0.02||0.002000||0.200000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+salva_dados_backtest=false||false||0||true||N
+perc_perda_maxima=0.25||0.2||0.020000||2.000000||N
+perc_perda_maxima_retomada=0.05||0.03||0.003000||0.300000||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=29||5.0||1||100.0||Y

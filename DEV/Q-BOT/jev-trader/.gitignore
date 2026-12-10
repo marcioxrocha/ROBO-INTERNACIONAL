@@ -1,0 +1,5 @@
+target/
+saida/
+dados/*.csv
+dados/*.jsonl
+dados/estado_live.json

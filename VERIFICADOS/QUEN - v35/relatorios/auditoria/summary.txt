@@ -1,0 +1,6 @@
+﻿Q35_WINR_RT | lucro=5308,00 | PF=1,3031 | trades=2158 | ddEq%=10,31 | balMin=2600,00
+Q35_WINR_OHLC | lucro=15824,00 | PF=2,0410 | trades=1542 | ddEq%=2,09 | balMin=2600,00
+Q35_WIN_OHLC_5A | lucro=203543,40 | PF=2,3899 | trades=25364 | ddEq%=0,92 | balMin=2510,00
+Q34_WINR_RT | lucro=318,00 | PF=1,0471 | trades=131 | ddEq%=67,36 | balMin=1399,00
+Q34_WIN_OHLC_5A | lucro=3275,60 | PF=1,0659 | trades=1934 | ddEq%=60,02 | balMin=1264,40
+Q9_WINR_RT | lucro=5414,00 | PF=1,3091 | trades=2159 | ddEq%=10,17 | balMin=2600,00

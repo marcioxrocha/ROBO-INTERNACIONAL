@@ -1,0 +1,57 @@
+; saved on 2026.09.13 05:09:26
+; this file contains input parameters for testing/optimizing ROMEO expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; === Bot ===
+InpHTF=16386||16385||0||32769||Y
+InpLTF=3||1||0||30||Y
+InpMagic=1705||250509||1||2505090||N
+InpLots=1||1.0||0.100000||10.000000||N
+; === Estrutura / Order Block ===
+InpSwingLookback=5||5||10||500||Y
+InpHTF_BarsScan=210||50||10||500||Y
+InpLTF_BarsScan=35||5||10||500||Y
+InpImpulseFactor=0.4||0.1||0.1||4.0||Y
+InpATR_Period=24||9||5||200||Y
+; === Checklist SMC ===
+InpRequireFVG=true||false||0||true||Y
+InpRequireBOS=true||false||0||true||Y
+InpRequireLiquidity=false||false||0||true||Y
+; === Saida / Stops ===
+InpRR_TakeProfit=9.9||2.0||0.1||10||Y
+InpUseLiquidityTP=false||false||0||true||Y
+InpSL_BufferPoints=810||10||50||1500||Y
+InpMaxOB_AgeBars=10||10||10||500||Y
+InpMitigationToleranceP=430||10||10||500||Y
+; --- Slippage ---
+InpSlippage=30||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; --- Controle de Risco Diario ---
+ganho_maximo_diario=-1||200.0||100.0||6000.0||N
+perda_maxima_diaria=180||100||10||300||Y
+; AUTO Contratos
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=8||8.0||0.800000||80.000000||N
+saldo_inicial=10000||10000.0||1000.000000||100000.000000||N
+perda_maxima=6000||6000.0||600.000000||60000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+perdas_consecutivas=2||2||1||20||N
+contratos_fator=0.04||0.04||0.004000||0.400000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+salva_dados_backtest=false||false||0||true||N
+perc_perda_maxima=0.2||0.2||0.020000||2.000000||N
+perc_perda_maxima_retomada=0.03||0.03||0.003000||0.300000||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=84||5||1||100||Y
+InpTrailingActivationMult=1.4||1||0.2||8||Y
+InpTrailingSLProfitMove=310||20||10||400||Y

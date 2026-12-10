@@ -1,0 +1,125 @@
+{
+ "gerado_em": 1793220369.678125,
+ "robos": {
+  "3024": {
+   "perda_max_dia": 241.08,
+   "fontes": {
+    "WIN$ OHLC 2026": {
+     "dias": 139,
+     "pior_dia": 213.08,
+     "data_pior": "2026-01-05"
+    },
+    "WIN@R tick real": {
+     "dias": 59,
+     "pior_dia": 233.06,
+     "data_pior": "2026-06-19"
+    },
+    "demo": {
+     "dias": 9,
+     "pior_dia": 241.08,
+     "data_pior": "2026-09-28"
+    }
+   }
+  },
+  "4023": {
+   "perda_max_dia": 460.72,
+   "fontes": {
+    "WIN$ OHLC 2026": {
+     "dias": 27,
+     "pior_dia": 460.72,
+     "data_pior": "2026-01-26"
+    },
+    "WIN@R tick real": {
+     "dias": 80,
+     "pior_dia": 446.06,
+     "data_pior": "2026-09-10"
+    },
+    "demo": {
+     "dias": 7,
+     "pior_dia": 166.32,
+     "data_pior": "2026-10-16"
+    }
+   }
+  },
+  "4024": {
+   "perda_max_dia": 292.04,
+   "fontes": {
+    "WIN$ OHLC 2026": {
+     "dias": 162,
+     "pior_dia": 292.04,
+     "data_pior": "2026-03-04"
+    },
+    "WIN@R tick real": {
+     "dias": 65,
+     "pior_dia": 269.06,
+     "data_pior": "2026-07-02"
+    },
+    "demo": {
+     "dias": 2,
+     "pior_dia": 148.16,
+     "data_pior": "2026-10-27"
+    }
+   }
+  },
+  "16034": {
+   "perda_max_dia": 376.06,
+   "fontes": {
+    "WIN$ OHLC 2026": {
+     "dias": 111,
+     "pior_dia": 369.26,
+     "data_pior": "2026-08-07"
+    },
+    "WIN@R tick real": {
+     "dias": 61,
+     "pior_dia": 376.06,
+     "data_pior": "2026-09-24"
+    },
+    "demo": {
+     "dias": 0,
+     "pior_dia": 0.0,
+     "data_pior": null
+    }
+   }
+  },
+  "17013": {
+   "perda_max_dia": 719.1,
+   "fontes": {
+    "WIN$ OHLC 2026": {
+     "dias": 167,
+     "pior_dia": 494.08,
+     "data_pior": "2026-09-24"
+    },
+    "WIN@R tick real": {
+     "dias": 68,
+     "pior_dia": 719.1,
+     "data_pior": "2026-10-19"
+    },
+    "demo": {
+     "dias": 1,
+     "pior_dia": 169.02,
+     "data_pior": "2026-10-21"
+    }
+   }
+  },
+  "2003": {
+   "perda_max_dia": 406.3,
+   "fontes": {
+    "WIN$ OHLC 2026": {
+     "dias": 49,
+     "pior_dia": 406.3,
+     "data_pior": "2026-04-30"
+    },
+    "WIN@R tick real": {
+     "dias": 24,
+     "pior_dia": 331.14,
+     "data_pior": "2026-08-25"
+    },
+    "demo": {
+     "dias": 0,
+     "pior_dia": 0.0,
+     "data_pior": null
+    }
+   }
+  }
+ }
+}

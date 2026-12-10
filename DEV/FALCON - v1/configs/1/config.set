@@ -1,0 +1,41 @@
+; FALCON v1 - set do roteiro (valores padrao do roteiro, sem otimizar) - 24/11/2026
+; formato: Nome=valor||inicio||passo||fim||otimizar
+; inp_TimeframeExecucao: 0 = candles de 15s (WIN@R tick real / conta) | 1 = M1 (WIN$ OHLC)
+; --- A. Ativo e Timeframe ---
+inp_TimeframeExecucao=0||0||0||1||N
+inp_TimeframeContexto=5||5||0||5||N
+inp_MagicNumber=150015||150015||1||150015||N
+; --- B. Topos, Fundos e Variacao (Filtro M5) ---
+inp_UsarFiltroM5=true||false||0||true||N
+inp_PeriodoEstruturaM5=50||50||10||200||N
+inp_VariacaoMinimaPercentual=0.5||0.5||0.1||2.0||N
+inp_ToleranciaZonaPontos=150||150||50||500||N
+; --- C. Filtro de Volume ---
+inp_UsarFiltroVolume=true||false||0||true||N
+inp_PeriodoVolume=10||10||5||30||N
+inp_FatorVolume=1.2||1.2||0.1||2.0||N
+; --- D. Lotes e Posicao ---
+inp_LoteInicial=1.0||1.0||1.0||5.0||N
+inp_LoteAdicional=1.0||1.0||1.0||5.0||N
+inp_MaxPosicoes=2||2||1||3||N
+; --- E. Gatilhos, Parciais e Alvos ---
+inp_CandlesConfirmacao=3||3||1||10||N
+inp_DistanciaMedioPontos=100||100||50||500||N
+inp_ParcialPontos=80||80||20||300||N
+inp_StopLossPontos=300||300||100||1000||N
+inp_TakeProfitPontos=600||600||100||2000||N
+inp_TrailingM5=false||false||0||true||N
+; --- F. Seguranca e Spread ---
+inp_SpreadMaximo=30||30||5||100||N
+; --- Casa (fora do roteiro) ---
+nmAtivo=
+InpOrderComment=FALCON_v1
+inicio=1||1||0||105||N
+termino=102||102||0||105||N
+InpSlippage=10||10||0||50||N
+InpSlippageMin=0||0||0||50||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=3||3||1||10||N
+perde_tantas_ordens=0||0||0||5||N
+isbacktest=false||false||0||true||N

@@ -1,0 +1,49 @@
+; saved on 2026.08.22 21:35:38
+; this file contains input parameters for testing/optimizing FOCA expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+intervalo_tempo_grafico=1||1||0||15||N
+qtd=1||1||1||10||N
+magic_number=520120101||100020||1||1000200||N
+; Estrutura de Mercado
+swing_bars=4||2||1||30||N
+exigir_vela_reversao=false||false||0||true||N
+; Analise de Volume
+volume_ma_period=30||10||5||100||N
+volume_multiplier=0.1||0.1||0.1||5.0||N
+exigir_exaustao_volume=false||false||0||true||N
+exaustao_lookback=215||5||10||400||N
+; Saida
+sl_pontos=1450||200.0||50.0||1500.0||N
+tp_ratio=4.9||1||0.1||5.0||N
+; Horarios
+entrada_inicio=13||9||0||30||N
+entrada_termino=43||24||0||84||N
+termino=80||72||0||105||N
+; --- Slippage ---
+InpSlippage=10||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||2||1||20||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; AUTO Contratos
+calculaContratos=false||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=8||8.0||0.800000||80.000000||N
+saldo_inicial=4000||10000.0||1000.000000||100000.000000||N
+perda_maxima=4000||6000.0||600.000000||60000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+perdas_consecutivas=2||2||1||20||N
+contratos_fator=0.2||0.04||0.004000||0.400000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+salva_dados_backtest=false||false||0||true||N
+perc_perda_maxima=0.2||0.2||0.020000||2.000000||N
+perc_perda_maxima_retomada=0.03||0.03||0.003000||0.300000||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=90||5||5.000000||120||Y

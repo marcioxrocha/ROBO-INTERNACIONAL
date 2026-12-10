@@ -1,0 +1,72 @@
+{
+ "ativo": "WIN$",
+ "simbolos_deals": [
+  "WIN$"
+ ],
+ "ordens_por_estado": {
+  "sell limit|canceled": 109,
+  "sell limit|filled": 258,
+  "buy|filled": 258,
+  "buy limit|filled": 203,
+  "sell|filled": 203,
+  "buy limit|canceled": 15
+ },
+ "max_simultaneas": 10,
+ "geral": {
+  "trades": 461,
+  "contratos": 461.0,
+  "bruto": -2379.2,
+  "custo": 235.11,
+  "liquido": -2614.31,
+  "por_saida": {
+   "tp": {
+    "n": 0,
+    "bruto": 0
+   },
+   "sl": {
+    "n": 421,
+    "bruto": -2613.4
+   },
+   "tempo": {
+    "n": 40,
+    "bruto": 234.2
+   }
+  }
+ },
+ "dist_sl_media": 779.1,
+ "dist_tp_media": 2903.0,
+ "contratos_por_trade": 1.0,
+ "tempo_alem_do_alvo": {
+  "n": 0,
+  "bruto": 0
+ },
+ "por_ano": {
+  "2026": {
+   "trades": 461,
+   "contratos": 461.0,
+   "bruto": -2379.2,
+   "custo": 235.11,
+   "liquido": -2614.31,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 421,
+     "bruto": -2613.4
+    },
+    "tempo": {
+     "n": 40,
+     "bruto": 234.2
+    }
+   }
+  }
+ },
+ "dias": 72,
+ "dias_neg": 45,
+ "pior_dia": -1040.81,
+ "pior_dia_data": "01/07/2026",
+ "maior_trade": 209.0,
+ "liquido_sem_top3": -3198.58
+}

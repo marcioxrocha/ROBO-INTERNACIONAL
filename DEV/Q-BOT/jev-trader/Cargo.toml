@@ -1,0 +1,26 @@
+[package]
+name = "jev-trader"
+version = "0.1.0"
+edition = "2021"
+description = "Motor de decisão para WIN (mini índice) com Jev + ponte por arquivos com MetaTrader 5"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"
+
+# No Windows usa o TLS nativo (SChannel): não precisa de compilador C.
+[target.'cfg(windows)'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "native-tls"] }
+
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+
+[profile.release]
+opt-level = 3

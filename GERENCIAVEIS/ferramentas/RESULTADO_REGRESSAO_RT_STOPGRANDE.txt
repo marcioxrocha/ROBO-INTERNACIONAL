@@ -1,0 +1,8 @@
+== WIN@R real ticks 2026-06-18 -> 2026-10-27
+CCI - v24: OK | homolog trades=212 lucro=1886.0 | ger stop0 trades=212 lucro=1886.0 | simbolo=WIN@R/WIN@R
+DELTA - v23: OK | homolog trades=188 lucro=11266.0 | ger stop0 trades=188 lucro=11266.0 | simbolo=WIN@R/WIN@R
+DELTA - v24: OK | homolog trades=103 lucro=3422.0 | ger stop0 trades=103 lucro=3422.0 | simbolo=WIN@R/WIN@R
+QUEN - v34: OK | homolog trades=121 lucro=946.0 | ger stop0 trades=121 lucro=946.0 | simbolo=WIN@R/WIN@R
+ROMEO - v13: OK | homolog trades=191 lucro=7999.0 | ger stop0 trades=191 lucro=7999.0 | simbolo=WIN@R/WIN@R
+TANGO - v3: OK | homolog trades=39 lucro=5840.0 | ger stop0 trades=39 lucro=5840.0 | simbolo=WIN@R/WIN@R
+RESULTADO: APROVADO

@@ -1,0 +1,16 @@
+{
+  "data": "2026-09-24",
+  "vies": "alta",
+  "forca": "moderado",
+  "nota_tradingagents": "Overweight",
+  "ticker": "BOVA11.SA",
+  "resumo": "Teste: manter viés comprador moderado. Rating: Overweight",
+  "tese_touro": "Touro (teste): tendência de alta de curto prazo e fluxo estrangeiro positivo.",
+  "tese_urso": "Urso (teste): juros futuros subindo podem pressionar o índice.",
+  "agenda_dia": "",
+  "modelos": {
+    "deep": "anthropic/claude-opus-5.5",
+    "quick": "google/gemini-3.8-flash"
+  },
+  "gerado_em": "2026-09-24T20:40:30"
+}

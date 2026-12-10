@@ -1,0 +1,51 @@
+[17:14:54] INICIO CCIv24_HOMOLOG_ohlc
+[17:15:11] FIM CCIv24_HOMOLOG_ohlc => CCIv24_HOMOLOG_ohlc | lucro=5327,80 | PF=1,8078 | trades=553 | ddEq%=12,93 | balMin=2314,80
+[17:15:11] INICIO CCIv24_GER_STOP0_ohlc
+[17:15:28] FIM CCIv24_GER_STOP0_ohlc => CCIv24_GER_STOP0_ohlc | lucro=5327,80 | PF=1,8078 | trades=553 | ddEq%=12,93 | balMin=2314,80
+[17:15:28] INICIO CCIv24_GER_STOP_ohlc
+[17:15:44] FIM CCIv24_GER_STOP_ohlc => CCIv24_GER_STOP_ohlc | lucro=3533,20 | PF=1,5071 | trades=505 | ddEq%=17,06 | balMin=2358,60
+[17:15:44] INICIO DELTAv23_HOMOLOG_ohlc
+[17:16:00] FIM DELTAv23_HOMOLOG_ohlc => DELTAv23_HOMOLOG_ohlc | lucro=-2454,00 | PF=0,3937 | trades=75 | ddEq%=97,95 | balMin=146,00
+[17:16:00] INICIO DELTAv23_GER_STOP0_ohlc
+[17:16:17] FIM DELTAv23_GER_STOP0_ohlc => DELTAv23_GER_STOP0_ohlc | lucro=-2454,00 | PF=0,3937 | trades=75 | ddEq%=97,95 | balMin=146,00
+[17:16:17] INICIO DELTAv23_GER_STOP_ohlc
+[17:16:33] FIM DELTAv23_GER_STOP_ohlc => DELTAv23_GER_STOP_ohlc | lucro=-2498,00 | PF=0,3424 | trades=61 | ddEq%=97,47 | balMin=102,00
+[17:16:33] INICIO DELTAv24_HOMOLOG_ohlc
+[17:16:49] FIM DELTAv24_HOMOLOG_ohlc => DELTAv24_HOMOLOG_ohlc | lucro=998,40 | PF=1,1343 | trades=280 | ddEq%=48,07 | balMin=1578,00
+[17:16:49] INICIO DELTAv24_GER_STOP0_ohlc
+[17:17:06] FIM DELTAv24_GER_STOP0_ohlc => DELTAv24_GER_STOP0_ohlc | lucro=998,40 | PF=1,1343 | trades=280 | ddEq%=48,07 | balMin=1578,00
+[17:17:06] INICIO DELTAv24_GER_STOP_ohlc
+[17:17:22] FIM DELTAv24_GER_STOP_ohlc => DELTAv24_GER_STOP_ohlc | lucro=916,00 | PF=1,1233 | trades=278 | ddEq%=46,80 | balMin=1613,80
+[17:17:22] INICIO QUENv34_HOMOLOG_ohlc
+[17:17:39] FIM QUENv34_HOMOLOG_ohlc => QUENv34_HOMOLOG_ohlc | lucro=-2482,40 | PF=0,6996 | trades=244 | ddEq%=96,62 | balMin=117,60
+[17:17:39] INICIO QUENv34_GER_STOP0_ohlc
+[17:17:56] FIM QUENv34_GER_STOP0_ohlc => QUENv34_GER_STOP0_ohlc | lucro=-2482,40 | PF=0,6996 | trades=244 | ddEq%=96,62 | balMin=117,60
+[17:17:56] INICIO QUENv34_GER_STOP_ohlc
+[17:18:13] FIM QUENv34_GER_STOP_ohlc => QUENv34_GER_STOP_ohlc | lucro=-2495,20 | PF=0,6662 | trades=250 | ddEq%=96,80 | balMin=104,80
+[17:18:13] INICIO ROMEOv13_HOMOLOG_ohlc
+[17:18:29] FIM ROMEOv13_HOMOLOG_ohlc => ROMEOv13_HOMOLOG_ohlc | lucro=4187,40 | PF=1,2568 | trades=611 | ddEq%=27,58 | balMin=2419,60
+[17:18:29] INICIO ROMEOv13_GER_STOP0_ohlc
+[17:18:46] FIM ROMEOv13_GER_STOP0_ohlc => ROMEOv13_GER_STOP0_ohlc | lucro=4187,40 | PF=1,2568 | trades=611 | ddEq%=27,58 | balMin=2419,60
+[17:18:46] INICIO ROMEOv13_GER_STOP_ohlc
+[17:19:02] FIM ROMEOv13_GER_STOP_ohlc => ROMEOv13_GER_STOP_ohlc | lucro=-833,60 | PF=0,9493 | trades=558 | ddEq%=67,91 | balMin=1671,60
+[17:19:02] INICIO TANGOv3_HOMOLOG_ohlc
+[17:19:19] FIM TANGOv3_HOMOLOG_ohlc => TANGOv3_HOMOLOG_ohlc | lucro=7649,60 | PF=2,4916 | trades=75 | ddEq%=50,96 | balMin=1448,20
+[17:19:19] INICIO TANGOv3_GER_STOP0_ohlc
+[17:19:35] FIM TANGOv3_GER_STOP0_ohlc => TANGOv3_GER_STOP0_ohlc | lucro=7649,60 | PF=2,4916 | trades=75 | ddEq%=50,96 | balMin=1448,20
+[17:19:35] INICIO TANGOv3_GER_STOP_ohlc
+[17:19:51] FIM TANGOv3_GER_STOP_ohlc => TANGOv3_GER_STOP_ohlc | lucro=5837,80 | PF=2,1357 | trades=75 | ddEq%=50,96 | balMin=1448,20
+RUN_GENERIC COMPLETO
+== WIN$ m1 ohlc 2026-01-02 -> 2026-10-27
+CCI - v24: OK | homolog trades=553 lucro=5327.8 | ger stop0 trades=553 lucro=5327.8 | simbolo=WIN$/WIN$
+    com stop 100: trades=505 lucro=3533.2 PF=1.5071 ddEq%=17.06
+DELTA - v23: OK | homolog trades=75 lucro=-2454.0 | ger stop0 trades=75 lucro=-2454.0 | simbolo=WIN$/WIN$
+    com stop 250: trades=61 lucro=-2498.0 PF=0.3424 ddEq%=97.47
+DELTA - v24: OK | homolog trades=280 lucro=998.4 | ger stop0 trades=280 lucro=998.4 | simbolo=WIN$/WIN$
+    com stop 250: trades=278 lucro=916.0 PF=1.1233 ddEq%=46.8
+QUEN - v34: OK | homolog trades=244 lucro=-2482.4 | ger stop0 trades=244 lucro=-2482.4 | simbolo=WIN$/WIN$
+    com stop 130: trades=250 lucro=-2495.2 PF=0.6662 ddEq%=96.8
+ROMEO - v13: OK | homolog trades=611 lucro=4187.4 | ger stop0 trades=611 lucro=4187.4 | simbolo=WIN$/WIN$
+    com stop 109: trades=558 lucro=-833.6 PF=0.9493 ddEq%=67.91
+TANGO - v3: OK | homolog trades=75 lucro=7649.6 | ger stop0 trades=75 lucro=7649.6 | simbolo=WIN$/WIN$
+    com stop 250: trades=75 lucro=5837.8 PF=2.1357 ddEq%=50.96
+RESULTADO: APROVADO

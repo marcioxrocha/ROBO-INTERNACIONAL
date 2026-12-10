@@ -1,0 +1,476 @@
+[
+ {
+  "arquivo": "Q35_WINR_RT.xlsx",
+  "trades": 2158,
+  "a": {
+   "pts": 26540,
+   "bruto": 5308.0,
+   "liq_051": 4207.42,
+   "liq_102": 3106.84,
+   "win": 82.2,
+   "pf": 1.268
+  },
+  "b": {
+   "pts": -18505,
+   "bruto": -3701.0,
+   "liq_051": -4801.58,
+   "liq_102": -5902.16,
+   "win": 72.6,
+   "pf": 0.837
+  },
+  "c": {
+   "pts": -65545,
+   "bruto": -13109.0,
+   "liq_051": -14209.58,
+   "liq_102": -15310.16,
+   "win": 82.2,
+   "pf": 0.403
+  },
+  "bonus_entrada_por_tipo": {
+   "buy limit": {
+    "n": 804,
+    "medio": 7.5,
+    "melhor": 400,
+    "pior": 0
+   },
+   "buy stop": {
+    "n": 667,
+    "medio": 20.7,
+    "melhor": 661,
+    "pior": 0
+   },
+   "sell stop": {
+    "n": 687,
+    "medio": 28.7,
+    "melhor": 676,
+    "pior": 0
+   }
+  },
+  "bonus_entrada_total_RS": 7923.0,
+  "por_saida": {
+   "trailing": {
+    "n": 1773,
+    "pts_med_A": 35.0,
+    "pts_medio_A": 70.8,
+    "pts_medio_B": 51.5,
+    "pts_med_B": 25.0,
+    "bruto_A": 25092.0,
+    "bruto_B": 18273.0,
+    "seg_mediana": 50.0
+   },
+   "mercado_perda": {
+    "n": 190,
+    "pts_med_A": -160.0,
+    "pts_medio_A": -168.2,
+    "pts_medio_B": -177.9,
+    "pts_med_B": -167.5,
+    "bruto_A": -6390.0,
+    "bruto_B": -6762.0,
+    "seg_mediana": 115.5
+   },
+   "SL": {
+    "n": 195,
+    "pts_med_A": -415.0,
+    "pts_medio_A": -343.4,
+    "pts_medio_B": -390.1,
+    "pts_med_B": -455.0,
+    "bruto_A": -13394.0,
+    "bruto_B": -15212.0,
+    "seg_mediana": 232.0
+   }
+  },
+  "trailing_ate_5s": {
+   "n": 48,
+   "pct_dos_trailing": 2.7,
+   "pts_medio_A": 59.1,
+   "pts_medio_B": 22.9,
+   "bonus_ent_medio": 36.1
+  },
+  "por_ano": {
+   "2026": {
+    "trades": 2158,
+    "liq_A": 4207.42,
+    "liq_B": -4801.58,
+    "liq_C": -14209.58
+   }
+  },
+  "entradas_dia_max": 38,
+  "dias_mais_de_5": 94,
+  "setup_venda_limitada": 0,
+  "entradas_pre_9h": 0
+ },
+ {
+  "arquivo": "Q35_WINR_OHLC.xlsx",
+  "trades": 1542,
+  "a": {
+   "pts": 79120,
+   "bruto": 15824.0,
+   "liq_051": 15037.58,
+   "liq_102": 14251.16,
+   "win": 80.6,
+   "pf": 1.948
+  },
+  "b": {
+   "pts": 79120,
+   "bruto": 15824.0,
+   "liq_051": 15037.58,
+   "liq_102": 14251.16,
+   "win": 80.6,
+   "pf": 1.948
+  },
+  "c": {
+   "pts": -51485,
+   "bruto": -10297.0,
+   "liq_051": -11083.42,
+   "liq_102": -11869.84,
+   "win": 80.6,
+   "pf": 0.383
+  },
+  "bonus_entrada_por_tipo": {
+   "buy limit": {
+    "n": 506,
+    "medio": 0.0,
+    "melhor": 0,
+    "pior": 0
+   },
+   "buy stop": {
+    "n": 536,
+    "medio": 0.0,
+    "melhor": 0,
+    "pior": 0
+   },
+   "sell stop": {
+    "n": 500,
+    "medio": 0.0,
+    "melhor": 0,
+    "pior": 0
+   }
+  },
+  "bonus_entrada_total_RS": 0.0,
+  "por_saida": {
+   "trailing": {
+    "n": 1242,
+    "pts_med_A": 100.0,
+    "pts_medio_A": 130.2,
+    "pts_medio_B": 130.2,
+    "pts_med_B": 100.0,
+    "bruto_A": 32331.0,
+    "bruto_B": 32331.0,
+    "seg_mediana": 60.0
+   },
+   "mercado_perda": {
+    "n": 147,
+    "pts_med_A": -155.0,
+    "pts_medio_A": -181.0,
+    "pts_medio_B": -181.0,
+    "pts_med_B": -155.0,
+    "bruto_A": -5322.0,
+    "bruto_B": -5322.0,
+    "seg_mediana": 80.0
+   },
+   "SL": {
+    "n": 152,
+    "pts_med_A": -450.0,
+    "pts_medio_A": -374.2,
+    "pts_medio_B": -374.2,
+    "pts_med_B": -450.0,
+    "bruto_A": -11375.0,
+    "bruto_B": -11375.0,
+    "seg_mediana": 200.0
+   },
+   "TP": {
+    "n": 1,
+    "pts_med_A": 950.0,
+    "pts_medio_A": 950.0,
+    "pts_medio_B": 950.0,
+    "pts_med_B": 950.0,
+    "bruto_A": 190.0,
+    "bruto_B": 190.0,
+    "seg_mediana": 80.0
+   }
+  },
+  "trailing_ate_5s": {
+   "n": 9,
+   "pct_dos_trailing": 0.7,
+   "pts_medio_A": 205.6,
+   "pts_medio_B": 205.6,
+   "bonus_ent_medio": 0.0
+  },
+  "por_ano": {
+   "2026": {
+    "trades": 1542,
+    "liq_A": 15037.58,
+    "liq_B": 15037.58,
+    "liq_C": -11083.42
+   }
+  },
+  "entradas_dia_max": 32,
+  "dias_mais_de_5": 92,
+  "setup_venda_limitada": 0,
+  "entradas_pre_9h": 0
+ },
+ {
+  "arquivo": "Q35_WIN_OHLC_5A.xlsx",
+  "trades": 25364,
+  "a": {
+   "pts": 1017717,
+   "bruto": 203543.4,
+   "liq_051": 190607.76,
+   "liq_102": 177672.12,
+   "win": 85.9,
+   "pf": 2.184
+  },
+  "b": {
+   "pts": 1017717,
+   "bruto": 203543.4,
+   "liq_051": 190607.76,
+   "liq_102": 177672.12,
+   "win": 85.9,
+   "pf": 2.184
+  },
+  "c": {
+   "pts": -310874,
+   "bruto": -62174.8,
+   "liq_051": -75110.44,
+   "liq_102": -88046.08,
+   "win": 85.9,
+   "pf": 0.638
+  },
+  "bonus_entrada_por_tipo": {
+   "buy stop": {
+    "n": 8458,
+    "medio": 0.0,
+    "melhor": 0,
+    "pior": 0
+   },
+   "buy limit": {
+    "n": 10536,
+    "medio": 0.0,
+    "melhor": 0,
+    "pior": 0
+   },
+   "sell stop": {
+    "n": 6370,
+    "medio": 0.0,
+    "melhor": 0,
+    "pior": 0
+   }
+  },
+  "bonus_entrada_total_RS": 0.0,
+  "por_saida": {
+   "SL": {
+    "n": 1415,
+    "pts_med_A": -450.0,
+    "pts_medio_A": -363.4,
+    "pts_medio_B": -363.4,
+    "pts_med_B": -450.0,
+    "bruto_A": -102855.0,
+    "bruto_B": -102855.0,
+    "seg_mediana": 300.0
+   },
+   "trailing": {
+    "n": 21795,
+    "pts_med_A": 63.0,
+    "pts_medio_A": 86.0,
+    "pts_medio_B": 86.0,
+    "pts_med_B": 63.0,
+    "bruto_A": 374693.2,
+    "bruto_B": 374693.2,
+    "seg_mediana": 60.0
+   },
+   "mercado_perda": {
+    "n": 2148,
+    "pts_med_A": -141.5,
+    "pts_medio_A": -160.7,
+    "pts_medio_B": -160.7,
+    "pts_med_B": -141.5,
+    "bruto_A": -69041.4,
+    "bruto_B": -69041.4,
+    "seg_mediana": 80.0
+   },
+   "TP": {
+    "n": 4,
+    "pts_med_A": 950.0,
+    "pts_medio_A": 950.0,
+    "pts_medio_B": 950.0,
+    "pts_med_B": 950.0,
+    "bruto_A": 760.0,
+    "bruto_B": 760.0,
+    "seg_mediana": 70.0
+   },
+   "fim_dia": {
+    "n": 2,
+    "pts_med_A": -33.5,
+    "pts_medio_A": -33.5,
+    "pts_medio_B": -33.5,
+    "pts_med_B": -33.5,
+    "bruto_A": -13.4,
+    "bruto_B": -13.4,
+    "seg_mediana": 6770.0
+   }
+  },
+  "trailing_ate_5s": {
+   "n": 80,
+   "pct_dos_trailing": 0.4,
+   "pts_medio_A": 162.0,
+   "pts_medio_B": 162.0,
+   "bonus_ent_medio": 0.0
+  },
+  "por_ano": {
+   "2021": {
+    "trades": 730,
+    "liq_A": 6455.9,
+    "liq_B": 6455.9,
+    "liq_C": -4024.9
+   },
+   "2022": {
+    "trades": 4757,
+    "liq_A": 41673.73,
+    "liq_B": 41673.73,
+    "liq_C": -22230.87
+   },
+   "2023": {
+    "trades": 5283,
+    "liq_A": 41716.27,
+    "liq_B": 41716.27,
+    "liq_C": -12957.93
+   },
+   "2024": {
+    "trades": 5268,
+    "liq_A": 26707.72,
+    "liq_B": 26707.72,
+    "liq_C": -10415.48
+   },
+   "2025": {
+    "trades": 5443,
+    "liq_A": 33406.47,
+    "liq_B": 33406.47,
+    "liq_C": -10243.93
+   },
+   "2026": {
+    "trades": 3883,
+    "liq_A": 40647.67,
+    "liq_B": 40647.67,
+    "liq_C": -15237.33
+   }
+  },
+  "entradas_dia_max": 41,
+  "dias_mais_de_5": 1237,
+  "setup_venda_limitada": 0,
+  "entradas_pre_9h": 0
+ },
+ {
+  "arquivo": "Q34_WINR_RT.xlsx",
+  "trades": 131,
+  "a": {
+   "pts": 1590,
+   "bruto": 318.0,
+   "liq_051": 251.19,
+   "liq_102": 184.38,
+   "win": 45.8,
+   "pf": 1.047
+  },
+  "b": {
+   "pts": -1615,
+   "bruto": -323.0,
+   "liq_051": -389.81,
+   "liq_102": -456.62,
+   "win": 45.8,
+   "pf": 0.956
+  },
+  "c": {
+   "pts": -3430,
+   "bruto": -686.0,
+   "liq_051": -752.81,
+   "liq_102": -819.62,
+   "win": 45.8,
+   "pf": 0.906
+  },
+  "bonus_entrada_por_tipo": {
+   "buy limit": {
+    "n": 124,
+    "medio": 10.7,
+    "melhor": 65,
+    "pior": 0
+   },
+   "sell stop": {
+    "n": 7,
+    "medio": 64.3,
+    "melhor": 7,
+    "pior": 0
+   }
+  },
+  "bonus_entrada_total_RS": 356.0,
+  "por_saida": {
+   "fim_dia": {
+    "n": 30,
+    "pts_med_A": 307.5,
+    "pts_medio_A": 282.7,
+    "pts_medio_B": 278.0,
+    "pts_med_B": 307.5,
+    "bruto_A": 1696.0,
+    "bruto_B": 1668.0,
+    "seg_mediana": 18394.0
+   },
+   "SL": {
+    "n": 69,
+    "pts_med_A": -610.0,
+    "pts_medio_A": -368.1,
+    "pts_medio_B": -415.7,
+    "pts_med_B": -825.0,
+    "bruto_A": -5080.0,
+    "bruto_B": -5737.0,
+    "seg_mediana": 2629.0
+   },
+   "trailing": {
+    "n": 15,
+    "pts_med_A": 80.0,
+    "pts_medio_A": 154.3,
+    "pts_medio_B": 146.0,
+    "pts_med_B": 70.0,
+    "bruto_A": 463.0,
+    "bruto_B": 438.0,
+    "seg_mediana": 537.0
+   },
+   "mercado_perda": {
+    "n": 6,
+    "pts_med_A": -60.0,
+    "pts_medio_A": -71.7,
+    "pts_medio_B": -85.0,
+    "pts_med_B": -62.5,
+    "bruto_A": -86.0,
+    "bruto_B": -102.0,
+    "seg_mediana": 165.0
+   },
+   "TP": {
+    "n": 11,
+    "pts_med_A": 1410.0,
+    "pts_medio_A": 1511.4,
+    "pts_medio_B": 1550.0,
+    "pts_med_B": 1450.0,
+    "bruto_A": 3325.0,
+    "bruto_B": 3410.0,
+    "seg_mediana": 4110.0
+   }
+  },
+  "trailing_ate_5s": {
+   "n": 0,
+   "pct_dos_trailing": 0.0,
+   "pts_medio_A": 0.0,
+   "pts_medio_B": 0.0,
+   "bonus_ent_medio": 0.0
+  },
+  "por_ano": {
+   "2026": {
+    "trades": 131,
+    "liq_A": 251.19,
+    "liq_B": -389.81,
+    "liq_C": -752.81
+   }
+  },
+  "entradas_dia_max": 3,
+  "dias_mais_de_5": 0,
+  "setup_venda_limitada": 0,
+  "entradas_pre_9h": 0
+ }
+]

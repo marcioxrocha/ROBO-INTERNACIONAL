@@ -1,0 +1,35 @@
+BRAVO v1 - validacao do setup atual (17/10/2026)
+Conta R$ 2.600 | risco R$ 100/operacao | sem custo no tester (desconto abaixo)
+Parametros: configs/1/config.set, TODOS os defaults, SEM otimizacao.
+
+JANELA                       TRADES    LUCRO     PF    DD_abs   saldo_min
+IS 2021-10-11..2024-12-31      6830  +21.273   1.277    1.066      2.496
+OOS A 2025-01-01..2026-06-17   2927  +11.436   1.287    1.169      2.530
+OOS B 2026-06-18..2026-10-16    599  +11.663   2.340    1.017      2.448
+      (WIN$R, tick real)
+
+POR ANO (IS): 2021Q4 +2.359 (456tr) | 2022 +4.140 (2.147tr)
+              2023 +6.588 (2.090tr) | 2024 +8.186 (2.137tr)   todos positivos
+
+LUCRO POR ANO (IS): 2021Q4 +2.359 | 2022 +4.140 | 2023 +6.588 | 2024 +8.186
+
+CUSTO (regra da casa: R$0,51 por contrato por operacao)
+  O sizing usa risco R$100 e stop 1.5xATR; com ATR M1 de 60-120 pts
+  isso da 2 a 5 contratos por trade (perda maxima observada 64-78 confirma
+  ~4 contratos). Estimativa com 4 contratos:
+    IS    : 6830 x 4 x 0.51 = -13.933  -> liquido ~+7.340
+    OOS A : 2927 x 4 x 0.51 =  -5.971  -> liquido ~+5.465
+    OOS B :  599 x 4 x 0.51 =  -1.222  -> liquido ~+10.441
+  Numero exato exige a lista de deals.
+
+RESSALVAS
+ 1. A primeira rodada do IS deu -2.475. Era binario velho em cache; repetida
+    duas vezes com o binario atual da +21.273 nas duas. O numero valido e este.
+ 2. Drawdown ABSOLUTO de 1.066 sobre 2.600 = 41% do capital inicial.
+    Os percentuais de 7-8% do relatorio sao sobre o pico de saldo (inflado),
+    nao sobre o capital — nao usar aqueles.
+ 3. OOS B: um unico trade fez R$2.210 = 19% do lucro da janela. Concentracao.
+ 4. Parametros NAO otimizados. Positivo em IS e nos dois cegos com defaults e
+    um bom sinal (nao ha ajuste), mas e um ponto arbitrario do espaco.
+ 5. Risco R$100 sobre R$2.600 = 3,8% por operacao, ~7 trades/dia. Agressivo
+    para capital real.

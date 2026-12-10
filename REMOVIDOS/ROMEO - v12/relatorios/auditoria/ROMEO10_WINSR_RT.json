@@ -1,0 +1,187 @@
+{
+ "ativo": "WIN$R",
+ "simbolos_deals": [
+  "WIN$R"
+ ],
+ "ordens_por_estado": {
+  "sell limit|filled": 188,
+  "buy|filled": 188,
+  "sell limit|canceled": 66,
+  "buy limit|filled": 134,
+  "sell|filled": 134,
+  "buy limit|canceled": 12
+ },
+ "max_simultaneas": 10,
+ "geral": {
+  "trades": 322,
+  "contratos": 322.0,
+  "bruto": 14761.0,
+  "custo": 164.22,
+  "liquido": 14596.78,
+  "por_saida": {
+   "tp": {
+    "n": 5,
+    "bruto": 2463.0
+   },
+   "sl": {
+    "n": 210,
+    "bruto": 5853.0
+   },
+   "tempo": {
+    "n": 107,
+    "bruto": 6445.0
+   }
+  }
+ },
+ "dist_sl_media": 790.1,
+ "dist_tp_media": 2989.5,
+ "contratos_por_trade": 1.0,
+ "tempo_alem_do_alvo": {
+  "n": 0,
+  "bruto": 0
+ },
+ "por_ano": {
+  "2026": {
+   "trades": 322,
+   "contratos": 322.0,
+   "bruto": 14761.0,
+   "custo": 164.22,
+   "liquido": 14596.78,
+   "por_saida": {
+    "tp": {
+     "n": 5,
+     "bruto": 2463.0
+    },
+    "sl": {
+     "n": 210,
+     "bruto": 5853.0
+    },
+    "tempo": {
+     "n": 107,
+     "bruto": 6445.0
+    }
+   }
+  }
+ },
+ "dias": 63,
+ "dias_neg": 31,
+ "pior_dia": -987.59,
+ "pior_dia_data": "04/08/2026",
+ "maior_trade": 537.0,
+ "liquido_sem_top3": 13026.31,
+ "fills": {
+  "atravessou": {
+   "trades": 322,
+   "contratos": 322.0,
+   "bruto": 14761.0,
+   "custo": 164.22,
+   "liquido": 14596.78,
+   "por_saida": {
+    "tp": {
+     "n": 5,
+     "bruto": 2463.0
+    },
+    "sl": {
+     "n": 210,
+     "bruto": 5853.0
+    },
+    "tempo": {
+     "n": 107,
+     "bruto": 6445.0
+    }
+   },
+   "vencedores": 163
+  },
+  "so_tocou": {
+   "trades": 0,
+   "contratos": 0,
+   "bruto": 0,
+   "custo": 0,
+   "liquido": 0,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 0,
+     "bruto": 0
+    },
+    "tempo": {
+     "n": 0,
+     "bruto": 0
+    }
+   },
+   "vencedores": 0
+  },
+  "nao_negociou": {
+   "trades": 0,
+   "contratos": 0,
+   "bruto": 0,
+   "custo": 0,
+   "liquido": 0,
+   "por_saida": {
+    "tp": {
+     "n": 0,
+     "bruto": 0
+    },
+    "sl": {
+     "n": 0,
+     "bruto": 0
+    },
+    "tempo": {
+     "n": 0,
+     "bruto": 0
+    }
+   },
+   "vencedores": 0
+  }
+ },
+ "podres_lista": [],
+ "podres": {
+  "trades": 0,
+  "contratos": 0,
+  "bruto": 0,
+  "custo": 0,
+  "liquido": 0,
+  "por_saida": {
+   "tp": {
+    "n": 0,
+    "bruto": 0
+   },
+   "sl": {
+    "n": 0,
+    "bruto": 0
+   },
+   "tempo": {
+    "n": 0,
+    "bruto": 0
+   }
+  }
+ },
+ "limpo": {
+  "trades": 322,
+  "contratos": 322.0,
+  "bruto": 14761.0,
+  "custo": 164.22,
+  "liquido": 14596.78,
+  "por_saida": {
+   "tp": {
+    "n": 5,
+    "bruto": 2463.0
+   },
+   "sl": {
+    "n": 210,
+    "bruto": 5853.0
+   },
+   "tempo": {
+    "n": 107,
+    "bruto": 6445.0
+   }
+  },
+  "pf": 2.233,
+  "vencedores": 163,
+  "queda_max_rs": 2140.28,
+  "saldo_min": 2404.94
+ }
+}

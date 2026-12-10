@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerenciador de robôs</title>
+<style>
+  :root { --fundo:#f6f7f9; --cartao:#fff; --texto:#1d2330; --suave:#6b7280; --borda:#dde1e7;
+          --verde:#1f9d55; --vermelho:#c0392b; --azul:#2563eb; --amarelo:#b7791f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo:#14171c; --cartao:#1d2128; --texto:#e6e8eb; --suave:#9aa3ae; --borda:#2e343d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fundo); color:var(--texto); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 16px; }
+  header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  header .hora { color:var(--suave); flex:1; }
+  button, .botao { border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; color:#fff;
+                   background:var(--azul); text-decoration:none; display:inline-block; }
+  button.perigo { background:var(--vermelho); }
+  button.neutro, .botao.neutro { background:#6b7280; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:8px; padding:12px; margin-bottom:12px; }
+  .pacote { border:2px solid var(--azul); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .pacote .txt { flex:1; min-width:220px; }
+  .faixa-parado { background:var(--vermelho); color:#fff; font-weight:600; padding:8px 12px; border-radius:6px; margin-bottom:12px; display:none; }
+  .barra { height:10px; background:var(--borda); border-radius:5px; overflow:hidden; margin-top:6px; }
+  .barra > div { height:100%; background:var(--verde); }
+  .chip { display:inline-block; padding:2px 8px; margin:2px 4px 2px 0; border-radius:10px; background:var(--borda); font-size:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--borda); white-space:nowrap; }
+  th { color:var(--suave); font-weight:600; font-size:12px; }
+  select { font:inherit; padding:4px; border-radius:4px; border:1px solid var(--borda); background:var(--cartao); color:var(--texto); }
+  .ligado { color:var(--verde); font-weight:600; }
+  .desligado { color:var(--suave); }
+  .alarmes li { color:var(--vermelho); }
+  .tabela { overflow-x:auto; }
+  #aviso { color:var(--vermelho); min-height:1.2em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Gerenciador de robôs</h1>
+    <span class="hora" id="hora">—</span>
+    <button id="btn-atualizar">⟳ Atualizar decisão</button>
+    <button id="btn-parar" class="perigo">■ Parar tudo</button>
+  </header>
+
+  <div class="faixa-parado" id="faixa">PARADO — nenhuma entrada nova</div>
+
+  <section class="cartao pacote">
+    <div class="txt"><b>📦 Pacote de estatística</b><br><span id="pacote-info" style="color:var(--suave)">—</span></div>
+    <button id="btn-gerar" style="display:none" title="Roda os backtests que estiverem velhos e monta o pacote (ocupa o testador do MT5)">🔄 Gerar pacote</button>
+    <a id="btn-exportar" class="botao" href="/api/pacote/exportar">⬆ Exportar pacote…</a>
+    <button id="btn-importar" class="neutro">⬇ Importar pacote…</button>
+    <input id="arq-pacote" type="file" accept=".zip" style="display:none">
+  </section>
+
+  <section class="cartao">
+    <div>Risco do dia: <b id="usado">—</b> de <b id="limite">—</b> · Robôs ligados <b id="ligados">—</b></div>
+    <div class="barra"><div id="barra" style="width:0%"></div></div>
+    <div id="conta" style="color:var(--suave); margin-top:6px"></div>
+    <div style="margin-top:8px">Tipo de dia: <span id="classes"></span></div>
+    <div style="margin-top:4px">Eventos de hoje: <span id="eventos"></span></div>
+  </section>
+
+  <section class="cartao">
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <b style="flex:1">Análise externa</b>
+      <span id="contador" style="color:var(--suave)"></span>
+      <label>Modelo <input id="inp-modelo" list="lista-modelos" style="font:inherit; padding:4px; width:180px"
+             title="Clique para ver os modelos que a sua chave aceita"></label>
+      <datalist id="lista-modelos"></datalist>
+      <button id="btn-modelo" class="neutro">Salvar</button>
+      <button id="btn-liberar" class="neutro" title="Tira os vetos de hoje e refaz a decisão">Liberar vetos de hoje</button>
+    </div>
+    <div id="analise" style="margin-top:8px"></div>
+  </section>
+
+  <section class="cartao">
+    <div id="aviso"></div>
+    <div class="tabela">
+      <table>
+        <thead><tr><th>Robô</th><th>Modo</th><th>Estado</th><th>Motivo</th><th>Score</th><th>Perda máx./dia</th>
+                   <th>P/L hoje</th><th>Pos.</th><th>Pend.</th></tr></thead>
+        <tbody id="robos"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <b style="flex:1">Diário e vetos da análise</b>
+      <a id="btn-exp-diario" class="botao neutro" href="/api/diario/exportar">⬆ Exportar diário</a>
+      <button id="btn-imp-diario" class="neutro">⬇ Importar diário…</button>
+      <input id="arq-diario" type="file" accept=".zip" style="display:none">
+      <button id="btn-vetos" class="neutro">Medir vetos</button>
+    </div>
+    <div id="vetos" style="margin-top:8px; color:var(--suave)">Clique em "Medir vetos" (o LAB usa o WIN@R tick real para saber o que cada robô vetado teria feito).</div>
+  </section>
+
+  <section class="cartao">
+    <details id="config">
+      <summary style="cursor:pointer"><b>⚙ Configurações</b> <span id="config-arquivo" style="color:var(--suave)"></span></summary>
+      <div id="config-campos" style="margin-top:10px"></div>
+      <div style="margin-top:10px"><b>Robôs</b></div>
+      <div class="tabela"><table><thead><tr><th>Nome</th><th>Magic</th><th>Perda máx./dia (cadastro)</th>
+        <th>Stop do gerenciador</th><th>Prefixo do relatório</th><th>Pasta em GERENCIAVEIS</th><th>Bloqueio em evento</th><th></th></tr></thead>
+        <tbody id="config-robos"></tbody></table></div>
+      <div style="margin-top:10px; display:flex; gap:8px">
+        <button id="btn-add-robo" class="neutro">+ Robô</button>
+        <button id="btn-salvar-config">Salvar configurações</button>
+        <span id="config-aviso" style="align-self:center"></span>
+      </div>
+    </details>
+  </section>
+
+  <section class="cartao">
+    <b>Alarmes</b>
+    <ul class="alarmes" id="alarmes"></ul>
+  </section>
+</main>
+
+<template id="sel-modo">
+  <select><option value="auto">Auto</option><option value="ligado">Ligado</option><option value="desligado">Desligado</option></select>
+</template>
+
+<script>
+const brl = v => v == null ? "—" : "R$ " + Number(v).toLocaleString("pt-BR", {minimumFractionDigits: 0, maximumFractionDigits: 2});
+let parado = false;
+// todo texto vindo de fora (erros, notícias, respostas da análise, cadastro) entra como texto, nunca como HTML
+function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
+
+async function post(caminho, corpo) {
+  const r = await fetch(caminho, {method: "POST", body: corpo || "", headers: {"X-Gerente": "1"}});
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  return {status: r.status, ...j};
+}
+
+function aviso(t) { document.getElementById("aviso").textContent = t || ""; }
+
+function linha(r) {
+  const tr = document.createElement("tr");
+  const estado = r.efetivo ? '<span class="ligado">● ligado</span>' : '<span class="desligado">○ desligado</span>';
+  const motivo = r.efetivo ? (r.score_classes ? "por " + r.score_classes : "") : r.motivo;
+  const score = r.score == null ? "—" : Number(r.score).toFixed(0) + (r.score_classes ? ` <span style="color:var(--suave)">(${esc(r.score_classes)})</span>` : "");
+  const risco = `<span title="${esc(r.risco_fonte)}">${brl(r.risco)}${r.risco_fonte === "cadastro" ? " *" : ""}</span>`;
+  tr.innerHTML = `<td>${esc(r.nome)}</td><td></td><td>${estado}</td><td>${esc(motivo)}</td><td>${score}</td>` +
+                 `<td>${risco}</td><td>${brl(r.pl_dia)}</td><td>${r.posicoes ?? "—"}</td><td>${r.pendentes ?? "—"}</td>`;
+  const sel = document.getElementById("sel-modo").content.firstElementChild.cloneNode(true);
+  sel.value = r.modo;
+  sel.onchange = async () => {
+    const res = await post(`/api/robo/${r.magic}/modo/${sel.value}`);
+    aviso(res.status === 200 ? "" : `${r.nome}: ${res.erro || "erro"}`);
+    carregar();
+  };
+  tr.children[1].appendChild(sel);
+  return tr;
+}
+
+async function progresso() {
+  const p = await (await fetch("/api/pacote/progresso")).json();
+  document.getElementById("btn-gerar").disabled = !!p.gerando;
+  if (p.gerando) document.getElementById("pacote-info").textContent = `Gerando: ${p.etapa || "..."} (${p.feito || 0}/${p.total || "?"})`;
+  return p.gerando;
+}
+
+async function carregar() {
+  try {
+    const e = await (await fetch("/api/estado")).json();
+    parado = e.parado;
+    document.getElementById("hora").textContent = `${e.agora.replace("T", " ")} · ${e.papel}`;
+    document.getElementById("faixa").style.display = parado ? "block" : "none";
+    const bp = document.getElementById("btn-parar");
+    bp.textContent = parado ? "▶ Retomar" : "■ Parar tudo";
+    bp.className = parado ? "" : "perigo";
+    document.getElementById("btn-gerar").style.display = e.papel === "LAB" ? "" : "none";
+    if (!(await progresso())) {
+      const info = document.getElementById("pacote-info");
+      info.innerHTML = e.pacote
+        ? `Gerado em ${esc(e.pacote.gerado_em.replace("T", " "))} (${esc(e.pacote.origem)})` +
+          (e.pacote.avisos && e.pacote.avisos.length
+            ? `<ul style="color:var(--amarelo); margin:4px 0">${e.pacote.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : "")
+        : "Sem pacote: robôs em Auto ficam desligados";
+    }
+    document.getElementById("usado").textContent = brl(e.usado);
+    document.getElementById("limite").textContent = brl(e.limite);
+    document.getElementById("ligados").textContent = `${e.ligados} / ${e.max_robos}`;
+    const pct = Math.min(100, 100 * e.usado / e.limite);
+    const barra = document.getElementById("barra");
+    barra.style.width = pct + "%";
+    barra.style.background = pct > 90 ? "var(--vermelho)" : pct > 70 ? "var(--amarelo)" : "var(--verde)";
+    document.getElementById("conta").textContent = e.conta
+      ? `Conta (${e.conta.fonte}${e.conta.fonte === "cache" ? ", de " + Math.round(e.conta.idade_s / 60) + " min atrás" : ""}): ` +
+        `saldo ${brl(e.conta.saldo)} · patrimônio ${brl(e.conta.patrimonio)}` : "Conta: sem dados";
+    document.getElementById("classes").innerHTML = e.classes_hoje.length
+      ? e.classes_hoje.map(c => `<span class="chip">${esc(c)}</span>`).join("") : '<span style="color:var(--suave)">sem dados de mercado</span>';
+    document.getElementById("eventos").textContent = e.eventos_hoje.length
+      ? e.eventos_hoje.map(x => `${x.nome} ${x.hora}`).join(" · ") : "nenhum";
+    const a = e.analise;
+    document.getElementById("contador").textContent = `${a.consultas_hoje}/${a.teto} consultas hoje${a.consultando ? " · consultando..." : ""}`;
+    const inp = document.getElementById("inp-modelo");
+    if (document.activeElement !== inp) inp.value = a.modelo;
+    let html = "";
+    if (!a.ativa) html = '<span style="color:var(--suave)">Sem análise: falta a chave na variável GERENTE_CHAVE_EXTERNA. Decisão só pela regra.</span>';
+    else if (!a.resultado) html = '<span style="color:var(--suave)">Nenhuma análise hoje ainda (próxima: 08:40, 09:05, perto de eventos ou no botão Atualizar).</span>';
+    else {
+      const p = a.resultado.probabilidades;
+      html = `<div>Às ${esc(a.hora)} (${esc(a.resultado.motivo)}, ${esc(a.resultado.modelo)}): queda contínua ${(100 * p.QUEDA_CONTINUA).toFixed(0)}% · ` +
+             `alta contínua ${(100 * p.ALTA_CONTINUA).toFixed(0)}% · lateral ${(100 * p.LATERAL).toFixed(0)}%` +
+             `${a.resultado.surpresa_evento ? " · <b>evento surpreendeu</b>" : ""}</div>` +
+             `<div style="color:var(--suave)">${esc(a.resultado.justificativa)}</div>` +
+             (a.resultado.vetos.length ? `<div>Vetos: ${a.resultado.vetos.map(v => esc(v.magic + " (" + v.motivo + ")")).join("; ")}</div>` : "");
+    }
+    if (a.erro) html += `<div style="color:var(--vermelho)">Última consulta falhou: ${esc(a.erro || "erro sem mensagem (veja gerente.log)")}${a.resultado ? " — usando a resposta das " + esc(a.hora) : ""}</div>`;
+    document.getElementById("analise").innerHTML = html;
+    document.getElementById("robos").replaceChildren(...e.robos.map(linha));
+    const al = document.getElementById("alarmes");
+    al.replaceChildren(...(e.alarmes.length ? e.alarmes : ["nenhum"]).map(t => {
+      const li = document.createElement("li"); li.textContent = t;
+      if (!e.alarmes.length) li.style.color = "var(--suave)";
+      return li;
+    }));
+  } catch (err) {
+    aviso("Sem resposta do gerenciador");
+  }
+}
+
+document.getElementById("btn-atualizar").onclick = async () => { await post("/api/atualizar"); carregar(); };
+document.getElementById("btn-parar").onclick = async () => { await post(parado ? "/api/retomar" : "/api/parar"); carregar(); };
+document.getElementById("btn-gerar").onclick = async () => {
+  const r = await post("/api/pacote/gerar");
+  aviso(r.status === 202 ? "" : (r.erro || "não foi possível gerar"));
+  carregar();
+};
+document.getElementById("btn-liberar").onclick = async () => {
+  const r = await post("/api/analise/liberar-vetos");
+  aviso(r.status === 200 ? "Vetos de hoje liberados" : (r.erro || "erro"));
+  carregar();
+};
+document.getElementById("inp-modelo").addEventListener("focus", async () => {
+  const r = await (await fetch("/api/analise/modelos")).json().catch(() => ({modelos: []}));
+  document.getElementById("lista-modelos").innerHTML = (r.modelos || []).map(m => `<option value="${esc(m)}">`).join("");
+}, {once: true});
+document.getElementById("btn-modelo").onclick = async () => {
+  const r = await fetch("/api/analise/modelo", {method: "POST", headers: {"X-Gerente": "1", "Content-Type": "application/json"},
+                                               body: JSON.stringify({modelo: document.getElementById("inp-modelo").value})});
+  const j = await r.json().catch(() => ({}));
+  aviso(r.status === 200 ? "Modelo salvo: vale na próxima consulta" : (j.erro || "erro ao salvar"));
+  carregar();
+};
+document.getElementById("btn-imp-diario").onclick = () => document.getElementById("arq-diario").click();
+document.getElementById("arq-diario").onchange = async (ev) => {
+  const arq = ev.target.files[0];
+  if (!arq) return;
+  const r = await post("/api/diario/importar", await arq.arrayBuffer());
+  aviso(r.status === 200 ? `Diário importado: ${r.origem} (${r.dias} dia(s))` : `Importar diário: ${r.erro || "erro"}`);
+  ev.target.value = "";
+};
+document.getElementById("btn-vetos").onclick = async () => {
+  const v = await (await fetch("/api/vetos")).json();
+  const r = v.resumo;
+  const linhas = v.medidas.map(m => `<li>${esc(m.dia)} · magic ${esc(m.magic)} · ${m.pl == null ? "sem medida" : brl(m.pl)}</li>`).join("");
+  document.getElementById("vetos").innerHTML =
+    `${r.vetos} veto(s), ${r.medidos} medido(s), ${r.sem_medida} sem medida · ` +
+    `<b>salvou ${brl(r.salvou)}</b> · custou ${brl(r.custou)} · <b>saldo ${brl(r.saldo)}</b>` +
+    (linhas ? `<ul>${linhas}</ul>` : "");
+};
+// ---- configurações ----------------------------------------------------------
+const ROTULOS = {
+  papel: "Papel desta máquina (LAB ou PROD)", login: "Login da conta no MT5", capital: "Capital considerado (R$)",
+  risco_max_pct: "Risco máximo do capital (0,55 = 55%)", max_robos: "Máximo de robôs ligados", porta: "Porta da tela",
+  pasta_common: "Pasta Common\\Files do MT5 (vazio = padrão)", pasta_dados: "Pasta de dados do gerenciador",
+  heartbeat_intervalo_s: "Heartbeat (segundos)", status_max_idade_s: "Status do robô vale por (segundos)",
+  mcp_url: "Endereço do MCP do MT5", mcp_token_env: "Variável com o token do MCP",
+  raiz_robos: "Pasta ROBOS", relatorios_win: "Relatórios WIN$ 5 anos", relatorios_winr: "Relatórios WIN@R tick real",
+  simbolo_win: "Símbolo do WIN", simbolo_wdo: "Símbolo do WDO", eventos: "Eventos do calendário (ids)",
+  pacote_desde: "Pacote: início do histórico", demo_desde: "Pacote: demo desde",
+  congelar_auto_apos: "Auto congela depois de (HH:MM)", analise_modelo: "Modelo da análise",
+  analise_url: "Endereço da API de análise", analise_max_tokens: "Contexto máximo (tokens)",
+  analise_teto_diario: "Consultas por dia (máximo)", analise_fim: "Sem consultas depois de (HH:MM)",
+  janela_evento_min: "Bloqueio antes/depois de evento (min)", choque_win_pct: "Movimento brusco WIN (%)",
+  choque_wdo_pct: "Movimento brusco WDO (%)", choque_janela_min: "Movimento brusco: janela (min)",
+  choque_intervalo_min: "Movimento brusco: intervalo entre consultas (min)",
+  cotacoes: "Cotações (separadas por vírgula)", feeds_rss: "Notícias: um feed por linha (nome | endereço)",
+};
+let configAtual = null, camposReinicio = [];
+
+function campoConfig(chave, valor) {
+  const id = "cfg-" + chave;
+  const reinicio = camposReinicio.includes(chave) ? ' <span style="color:var(--amarelo)" title="vale depois de reiniciar">↻</span>' : "";
+  let entrada;
+  if (chave === "feeds_rss") entrada = `<textarea id="${id}" rows="3" style="width:100%">${esc(valor.map(f => f.join(" | ")).join("\n"))}</textarea>`;
+  else if (Array.isArray(valor)) entrada = `<input id="${id}" value="${esc(valor.join(", "))}" style="width:100%">`;
+  else entrada = `<input id="${id}" value="${esc(valor)}" style="width:100%">`;
+  return `<label style="display:block; margin:4px 0">${ROTULOS[chave] || chave}${reinicio}<br>${entrada}</label>`;
+}
+
+function linhaRobo(r) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><input data-k="nome" value="${esc(r.nome)}"></td><td><input data-k="magic" value="${esc(r.magic)}" size="8"></td>` +
+    `<td><input data-k="stop_diario" value="${r.stop_diario}" size="6"></td><td><input data-k="stop_gerente" value="${r.stop_gerente}" size="6"></td>` +
+    `<td><input data-k="tag" value="${esc(r.tag)}" size="10"></td><td><input data-k="pasta" value="${esc(r.pasta)}" size="12"></td>` +
+    `<td><input data-k="bloqueio_evento" type="checkbox" ${r.bloqueio_evento ? "checked" : ""}></td><td><button class="neutro">remover</button></td>`;
+  tr.querySelector("button").onclick = () => tr.remove();
+  return tr;
+}
+
+async function carregarConfig() {
+  const r = await (await fetch("/api/config")).json();
+  configAtual = r.config; camposReinicio = r.reiniciar_campos;
+  document.getElementById("config-arquivo").textContent = r.arquivo ? "(" + r.arquivo + ")" : "";
+  document.getElementById("config-campos").innerHTML = Object.keys(configAtual).filter(k => k !== "robo")
+    .map(k => campoConfig(k, configAtual[k])).join("");
+  document.getElementById("config-robos").replaceChildren(...configAtual.robo.map(linhaRobo));
+}
+
+function lerFormulario() {
+  const novo = {};
+  for (const [k, v] of Object.entries(configAtual)) {
+    if (k === "robo") continue;
+    const txt = document.getElementById("cfg-" + k).value.trim();
+    if (k === "feeds_rss") novo[k] = txt ? txt.split("\n").map(l => l.split("|").map(x => x.trim())).filter(x => x.length === 2) : [];
+    else if (Array.isArray(v)) novo[k] = txt ? txt.split(",").map(x => x.trim()).filter(x => x).map(x => typeof v[0] === "number" ? Number(x) : x) : [];
+    else if (typeof v === "number") novo[k] = Number(txt.replace(",", "."));
+    else if (typeof v === "boolean") novo[k] = txt === "true";
+    else novo[k] = txt;
+  }
+  novo.robo = [...document.querySelectorAll("#config-robos tr")].map(tr => {
+    const g = k => tr.querySelector(`[data-k="${k}"]`);
+    return {nome: g("nome").value, magic: Number(g("magic").value), stop_diario: Number(g("stop_diario").value.replace(",", ".")),
+            stop_gerente: Number(g("stop_gerente").value.replace(",", ".")), tag: g("tag").value, pasta: g("pasta").value,
+            bloqueio_evento: g("bloqueio_evento").checked};
+  });
+  return novo;
+}
+
+document.getElementById("config").addEventListener("toggle", e => { if (e.target.open) carregarConfig(); });
+document.getElementById("btn-add-robo").onclick = () => document.getElementById("config-robos").appendChild(
+  linhaRobo({nome: "", magic: 0, stop_diario: 250, stop_gerente: 0, tag: "", pasta: "", bloqueio_evento: true}));
+document.getElementById("btn-salvar-config").onclick = async () => {
+  const r = await fetch("/api/config", {method: "POST", headers: {"X-Gerente": "1", "Content-Type": "application/json"},
+                                        body: JSON.stringify(lerFormulario())});
+  const j = await r.json().catch(() => ({}));
+  document.getElementById("config-aviso").textContent = r.status === 200
+    ? "Salvo e aplicado." + (j.reiniciar.length ? " Reinicie o programa para valer: " + j.reiniciar.join(", ") : "")
+    : (j.erro || "erro ao salvar");
+  if (r.status === 200) { carregarConfig(); carregar(); }
+};
+document.getElementById("btn-importar").onclick = () => document.getElementById("arq-pacote").click();
+document.getElementById("arq-pacote").onchange = async (ev) => {
+  const arq = ev.target.files[0];
+  if (!arq) return;
+  const r = await post("/api/pacote/importar", await arq.arrayBuffer());
+  aviso(r.status === 200 ? "" : `Importar: ${r.erro || "erro"}`);
+  ev.target.value = "";
+  carregar();
+};
+carregar();
+setInterval(carregar, 2000);
+</script>
+</body>
+</html>

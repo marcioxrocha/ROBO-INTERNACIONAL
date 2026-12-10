@@ -1,0 +1,16 @@
+{
+  "data": "2026-06-02",
+  "vies": "baixa",
+  "forca": "moderado",
+  "nota_tradingagents": "Underweight",
+  "ticker": "WINM26",
+  "resumo": "… Se o cenário externo na abertura for claramente risk-on (S&P/Nasdaq em alta, USD/BRL caindo, commodities firmes), o trade perde prioridade. Perda de 179.450 com volume confirma aceleração rumo a 177.602 e 176.500. Ressalva explícita: não há dados macro confirmados neste prompt (fluxo estrangeiro, USD/BRL, DI/Selic, minério, petróleo, futuros de NY) — a ausência não é neutra, favorece a continuidade da tendência vigente, mas impede convicção máxima e exige tratar a abertura como risco de gap. **Price Target**: 177602.0 **Time Horizon**: Intradiário — sessão de 2026-06-02 (zerar no fechamento)",
+  "tese_touro": "…o **não é problema** — é o que permite capturar o repique sem ser varrido. --- ## 9. A pergunta que o urso não quer responder Se o `WINM26` caiu 13,3% em seis semanas, com RSI em 28, preço na banda inferior, ATR contraindo, 200 SMA ainda ascendente, sem catalisador fundamental negativo conhecido e a 15 dias do vencimento... **Quem exatamente vai vender aqui?** O urso que já está posicionado? Ele já vendeu. O urso novo? Ele chega tarde, com stop apertado, num mercado sobrevendido. O comprador de valor? Ele está esperando exatamente esse nível. O mercado é uma máquina de transferir dinheiro dos impacientes para os pacientes. Neste momento, **a paciência está do lado da compra**. --- ## Conclusão O urso tem o gráfico. Eu tenho a **assimetria**. O urso tem o passado. Eu tenho o **risco/retorno**. O urso tem o consenso. Eu tenho a **exaustão**. `WINM26` está numa zona onde o downside remanescente até a banda inferior é de **~2.058 pontos**, enquanto o upside até a VWMA é de **~4.954 pontos** e até a Bollinger média é de **~7.470 pontos**. Com RSI em 28, ATR contraindo, 200 SMA ascendente e vencimento se aproximando, **a tese de alta não é otimismo — é matemática**. **Viés para o pregão de 02/06/2026: ALTA tática, com entrada escalonada em 179.450–177.600, stop em 176.500 e alvos em 182.464 / 184.614 / 187.130.** O urso que insistir em vender aqui está vendendo sobrevenda, vendendo exaustão e vendendo contra uma média de 200 períodos que ainda aponta para cima. Boa sorte com isso.",
+  "tese_urso": "Bear Analyst:",
+  "agenda_dia": "",
+  "modelos": {
+    "deep": "deepseek/deepseek-v4.1-flash",
+    "quick": "deepseek/deepseek-v4.1-flash"
+  },
+  "gerado_em": "2026-09-25T02:04:14"
+}

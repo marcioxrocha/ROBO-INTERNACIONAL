@@ -1,0 +1,87 @@
+; FALCON v4 - BTCUSD XM - SET DE OTIMIZACAO corrigido 06/12 (0.01 lote = US$0,01 por 1,00 de preco)
+; ATENCAO: InpPisoMinimoEquityUSD=0 SO PARA OTIMIZAR (o piso de 320 cortava todo passe ruim em -80). Para backtest final / conta real volte para 320.
+; Trailing do TANGO DESLIGADO e fixo (com ranges de ouro ele fechava os ganhos em ~US$0,50).
+; SL minimo <= 150 de preco e stop maximo >= US$1,5 (150 de preco): sem combinacao que recusa todos os sinais.
+; Testador: deposito 400 USD, BTCUSD M1, ticks reais, 01/06-06/12/2026, Forward personalizado 01/10/2026, genetico, Maximo personalizado. Avaliar pela coluna Lucro (o Resultado da casa e negativo em conta de US$400).
+; Formato: nome=valor||inicio||passo||fim||Y/N. Horarios = indice ENUM_TIMES (hora*12+min/5). TFs: 1=M1 5=M5 15=M15 30=M30 16385=H1 16388=H4 16408=D1
+; === 1. Identificacao e Ativo (BTCUSD - Conta Pequena) ===
+InpMagicNumber=202604||202604||1||202604||N
+InpLoteInicial=0.01||0.01||0.01||0.01||N
+InpMaxSpreadUSD=45.0||40||5||60||Y
+InpDesvioPontos=1000||500||500||3000||N
+; === 2. Filtro de Horario (BRT / Ajustar Offset Servidor) ===
+InpUsarModo24h=true||false||0||true||Y
+InpOffsetServidorBRT=5||5||1||5||N
+InpServidorSegueDST=true||false||0||true||N
+InpFiltrarPicosLiq=false||false||0||true||Y
+InpInicioNY=126||108||6||156||Y
+InpFimNY=204||180||6||228||Y
+InpInicioAsia=252||228||6||276||Y
+InpFimAsia=12||0||6||48||Y
+; === 3. Multi-Timeframe, JUST e Filtro de 20 Barras ===
+InpTF_Macro=16385||16385||0||16408||Y
+InpTF_Inter=15||5||0||30||Y
+InpTF_Micro=1||1||0||5||Y
+InpUsarAgregador15s=true||false||0||true||Y
+InpVariacaoMinimaPct=1.0||0.5||0.25||3.0||Y
+InpLookbackExaustaoBars=20||0||10||40||Y
+InpBloquearContraIgnicao=true||false||0||true||Y
+InpAtivarSetupM15=false||false||0||true||Y
+; === 4. Gestao de Risco, Medio e Parciais (Microlote 0.01) ===
+InpTravaLoteConstante=true||false||0||true||N
+InpPayoffMinimo=2.0||1.5||0.5||3.5||Y
+InpMaxReentradas=1||0||1||1||Y
+InpLoteReentrada=0.01||0.01||0.01||0.01||N
+InpAlivioRapidoMedio=true||false||0||true||Y
+InpPercentualParcial=50.0||0||50||50||Y
+InpDistanciaParcialUSD=2.00||1.0||0.5||6.0||Y
+InpManterResidualSwing=true||false||0||true||Y
+; === 5. Limites Financeiros (Calculados sobre US$ 200 Reais) ===
+InpStopMaxOperacaoUSD=2.00||1.5||0.5||5.0||Y
+InpStopMaxDiarioUSD=8.00||4||2||20||Y
+InpAlvoPrincipalUSD=4.00||3||1||15||Y
+; === 6. Protecao de Conta Pessoal e Bonus ===
+InpCapitalProprioUSD=200.0||200||0||200||N
+InpBonusOperacionalUSD=200.0||200||0||200||N
+InpPisoMinimoEquityUSD=0||0||10||360||N
+InpHoraResetDiario=0||0||12||276||Y
+; === 7. Modelo JUST (limiares nao divulgados no prompt) - escala BTC ===
+InpModoZona=0||0||1||3||Y
+InpZonaLookback=240||96||48||480||Y
+InpZonaFractal=3||2||1||6||Y
+InpZonaJanela=24||8||8||48||Y
+InpZonaMovMinPct=0.8||0.4||0.2||2.4||Y
+InpZonaTolPct=0.15||0.05||0.05||0.50||Y
+InpProibidaTolPct=0.15||0.05||0.05||0.50||Y
+InpVolatJanela=8||4||2||16||Y
+InpVolatMinPct=0.20||0.10||0.10||1.00||Y
+InpBarrasFundo=20||10||5||60||Y
+InpMediaBarras=20||10||5||40||Y
+InpFatorAmplitude=1.8||1.2||0.2||3.0||Y
+InpFatorVolume=1.8||1.2||0.2||3.0||Y
+InpEventoModo=0||0||1||1||Y
+InpUsarVolumeReal=false||false||0||true||N
+InpMaxNovasMinimas=3||1||1||8||Y
+InpExigirOnda3=true||false||0||true||Y
+InpOnda1MinPts=70.0||30||20||250||Y
+InpOnda2RetMin=30.0||20||10||70||Y
+InpValidadeBarras=40||20||10||120||Y
+InpFolgaSLPts=60.0||20||20||120||Y
+InpSLMinPts=150.0||50||25||150||Y
+InpOrigemBarras=16||8||4||48||Y
+InpStopDescaracterizacao=true||false||0||true||Y
+InpDistMinReentradaPts=20.0||20||20||200||Y
+InpAlivioFolgaUSD=0.10||0||0.1||1.0||Y
+InpAlvoResidualUSD=10.0||0||2||20||Y
+InpEsticadaBarras=10||5||5||20||Y
+InpEsticadaFator=3.0||1.5||0.5||5.0||Y
+InpConsolidBarras=5||3||1||8||Y
+InpConsolidFator=0.6||0.4||0.1||0.9||Y
+InpLogDetalhado=false||false||0||true||N
+; PARAMETROS DE TRAILING STOP (TANGO v7) - points do BTC XM (0,01): 6000 = 60 de preco = US$0,60 em 0.01
+InpTrailingStop=false||false||0||true||N
+InpTrailingStopStart=6000||2000||2000||20000||N
+InpTrailingStopLimit=16000||6000||4000||40000||N
+InpTrailingStopDiff1=3000||1000||1000||10000||N
+InpTrailingStopDiff2=6000||2000||2000||20000||N
+InpTrailingPorCandle=true||false||0||true||N

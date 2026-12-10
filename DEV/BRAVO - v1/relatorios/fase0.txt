@@ -1,0 +1,82 @@
+BRAVO v1 - Fase 0 (portao de primeiro toque)
+Medido em 17/10/2026. Substitui as duas versoes anteriores.
+
+INSTRUMENTO (o que mudou)
+  Antes: MFE e MAE medidos de forma independente em 120 min. Saturava em ~90%
+  nos dois lados para os tres modulos — uma entrada aleatoria dava o mesmo.
+  Agora:
+   - primeiro toque: se -1R chega antes de +kR, o desfecho e -1R; se +kR chega
+     antes, +kR; se o horizonte acaba sem nenhum, 0.
+   - custo de R$ 0,51/contrato = 2,55 pts, descontado dos dois lados.
+   - gemeo ALEATORIO aberto no mesmo tick e no mesmo preco, direcao sorteada
+     com semente fixa. O que a metrica tem que provar e a diferenca contra ele.
+  Validacao do instrumento: o aleatorio deu ~-0,03R em 2R, que e praticamente
+  so o custo. E o esperado de uma entrada sem informacao. O instrumento mede.
+
+IS — WIN$N M1 OHLC (nivel C), 2021-10-11 .. 2024-12-31, horizonte 120 min
+                    n     1R      2R      3R    baseline 2R   anos positivos
+  fluxo           2886  -0.147  -0.169  -0.203     -0.028         1 de 4
+  exaustao        1040  -0.095  -0.137  -0.081     -0.080         0 de 4
+  basis            324  -0.133  -0.151  -0.102     -0.040         0 de 4
+  (valores em R por operacao)
+
+  Leitura: os tres ficam NEGATIVOS e os tres ficam PIORES que a propria entrada
+  aleatoria no mesmo instante (fluxo -0.169 contra -0.028; basis -0.151 contra
+  -0.040; exaustao -0.137 contra -0.080). Nao e ausencia de edge: e edge
+  adverso. Seguir a cadencia, inverter na exaustao ou operar a convergencia do
+  basis piora em relacao a nao ter sinal nenhum.
+
+NIVEL B — WIN$R tick real, 2026-09-01 .. 2026-10-16
+  fluxo n=1 | exaustao n=1 | basis n=17
+  Com os limiares atuais (|cadencia|>=0.25 e persistencia>=0.60 em 30 min) o
+  sinal quase nunca dispara no tick real: 1 sinal em 6 semanas. Amostra
+  insuficiente para qualquer conclusao. O basis (n=17) deu -0.074 / +0.044 /
+  -0.074 contra baseline +0.044 / +0.044 / +0.161 — sem edge.
+
+LIMITACOES QUE CONTINUAM
+  - Nivel B sem amostra: os limiares foram herdados do nivel C e nao servem
+    para o tick real. Ajustar limiar com 1 sinal observado seria overfitting.
+  - O fluxo no nivel C (volume x posicao do fechamento) e proxy de momentum de
+    preco, nao mede cadencia de algoritmo.
+  - O basis continua sendo o de fechamento D1; a distorcao intraday 10:00-10:30
+    que o design pede NAO foi medida.
+
+VEREDITO
+  Nivel C: NO-GO. Credivel agora — o instrumento mostra que as tres teses
+  perdem para a entrada aleatoria em 3 anos, com custo descontado.
+  Nivel B: INCONCLUSIVO por falta de amostra.
+
+  Nao construir o EA com estes sinais. Se o nivel B for retomado, o limiar tem
+  que ser recalibrado antes da medicao, e a medicao repetida — nao herdada.
+
+--------------------------------------------------------------------------
+ABSORCAO (hipotese nova, medida em 17/10/2026)
+  Definicao: volume >= 2x media 20 E amplitude <= 1.0x ATR20.
+  Direcao: contra o CLV (proxy do lado agressor - na barra nao existe
+  agressao assinada). Cooldown de 30 min contra agrupamento.
+
+  Achado antes de medir: com os limiares originais da especificacao
+  (volume 2x E amplitude 0.6x) a condicao existe em 1 barra de 440.921.
+  Volume e amplitude sao fortemente correlacionados no M1 do WIN:
+  esforco alto quase sempre vem com resultado alto. A especificacao estava
+  internamente contraditoria; foi afrouxada para 1.0x (291 sinais).
+
+  IS 2021-10..2024-12:
+                    n    1R      2R      3R
+  absorcao        291  -0.140  -0.133  -0.146
+  baseline        291  -0.105  -0.091  -0.064
+  Por ano (2R): 2021 -0.40 | 2022 -0.21 | 2023 -0.09 | 2024 -0.05
+  0 de 4 anos positivos. Pior que o aleatorio em todos os horizontes.
+
+--------------------------------------------------------------------------
+PADRAO QUE SE REPETE NO PROJETO
+  Quatro familias de sinal foram testadas contra o gemeo aleatorio:
+    fluxo a favor da cadencia      -0.169R (2R)
+    exaustao (contra o saldo)      -0.137R
+    basis (convergencia)           -0.151R
+    absorcao (contra o CLV)        -0.133R
+  Todas perdem para a entrada aleatoria (-0.028 a -0.091R).
+  Ou seja: nenhum sinal derivado de FLUXO testado aqui bate o aleatorio.
+  O unico padrao que esta casa mediu e venceu e CONTINUACAO em extremo
+  estrutural (TANGO v4, InpModoOperacao=1: PF 1.83 em 5 anos, positivo em
+  todos os anos). Nao e fluxo — e estrutura de preco.

@@ -1,0 +1,65 @@
+; saved on 2026.09.14 02:16:06
+; this file contains input parameters for testing/optimizing CCI expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; Dados do bot
+intervalo_tempo_grafico=1||1||0||5||Y
+qtd=1||1||1||10||N
+magic_number=3021||1||1||10||N
+; Indicadores
+entrada1=20||20||10||150||Y
+entrada2=90||20||10||150||Y
+entrada3=20||20||10||150||Y
+entrada4=140||20||10||150||Y
+rsi_valor1=20||0||10||100||Y
+rsi_valor2=0||0||10||100||Y
+media1=10||10||20||500||Y
+cci_media=4||2||1||30||Y
+cci_period=30||10||20||500||Y
+rsi_period1=70||10||20||500||Y
+rsi_period2=50||10||20||500||Y
+; --- Controle de Risco Diario ---
+saidaTP1=1550||200||25||4000||Y
+saidaSL2=550||200||25||1500||Y
+saidaTP2=350||200||25||4000||Y
+saidaTP3=550||200||25||4000||Y
+saidaSL4=200||200||25||1500||Y
+saidaTP4=3000||200||25||4000||Y
+; --- Controle de Risco Diario ---
+ganho_maximo_diario=-1||200||50||6000||N
+perda_maxima_diaria=100||50||10||200||N
+inp_maximo_abertos=-1||5||1||50||N
+; Horários
+entrada1_inicio=4||0||0||36||Y
+entrada1_termino=53||36||0||60||Y
+entrada2_inicio=1||0||0||36||Y
+entrada2_termino=58||36||0||60||Y
+termino=85||60||0||96||Y
+; --- Slippage ---
+InpSlippage=30||20.0||2.000000||200.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=2||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; AUTO Contratos
+calculaContratos=0||false||0||true||N
+fake_order=-1||-1||1||-10||N
+maximoContratos=10||16.0||1.600000||160.000000||N
+saldo_inicial=10000||1000.0||100.000000||10000.000000||N
+perda_maxima=6000||300.0||30.000000||3000.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+perdas_consecutivas=2||2||1||20||N
+contratos_fator=0.12||0.01||0.01||0.200000||N
+to_currency=0.2||0.2||0.020000||2.000000||N
+salva_contratos=false||false||0||true||N
+nmAtivo=
+perc_perda_maxima=0.25||0.05||0.05||0.5||N
+perc_perda_maxima_retomada=0.07||0.01||0.01||0.2||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingActivationMax=5||50.0||5.000000||500.000000||N
+InpTrailingActivationMult=4.4||2.0||0.200000||20.000000||N
+InpTrailingSLProfitMove=20||200.0||20.000000||2000.000000||N

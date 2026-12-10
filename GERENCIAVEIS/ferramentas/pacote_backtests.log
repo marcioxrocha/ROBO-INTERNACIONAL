@@ -1,0 +1,15 @@
+C:\Users\marci\AppData\Roaming\MetaQuotes\Terminal\D0E8209F77C8CF37AD8BF550E51FF075\MQL5\Experts\ROBOS\GERENCIAVEIS\ferramentas\pacote_backtests.py:17: SyntaxWarning: invalid escape sequence '\{'
+  runs.append(f"{t}_5a|{ROBOS / 'GERENCIAVEIS' / pasta / 'estrategia' / (ex5 + '.ex5')}|gerenciaveis\{setf.name}|{inicio}|{fim}")
+[18:22:03] INICIO CCIv24_5a
+[18:22:21] FIM CCIv24_5a => CCIv24_5a | lucro=20826,80 | PF=1,5233 | trades=3107 | ddEq%=6,82 | balMin=2451,60
+[18:22:21] INICIO DELTAv23_5a
+[18:22:37] FIM DELTAv23_5a => DELTAv23_5a | lucro=-2445,60 | PF=0,8927 | trades=624 | ddEq%=97,31 | balMin=154,40
+[18:22:37] INICIO DELTAv24_5a
+[18:22:54] FIM DELTAv24_5a => DELTAv24_5a | lucro=6602,80 | PF=1,1993 | trades=1415 | ddEq%=21,97 | balMin=2600,00
+[18:22:54] INICIO QUENv34_5a
+[18:23:12] FIM QUENv34_5a => QUENv34_5a | lucro=3797,60 | PF=1,0770 | trades=1930 | ddEq%=57,20 | balMin=1586,40
+[18:23:12] INICIO ROMEOv13_5a
+[18:23:29] FIM ROMEOv13_5a => ROMEOv13_5a | lucro=8476,80 | PF=1,0835 | trades=3839 | ddEq%=46,14 | balMin=965,80
+[18:23:29] INICIO TANGOv3_5a
+[18:23:46] FIM TANGOv3_5a => TANGOv3_5a | lucro=17241,00 | PF=1,4344 | trades=450 | ddEq%=42,32 | balMin=1737,00
+RUN_GENERIC COMPLETO

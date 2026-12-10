@@ -1,0 +1,76 @@
+<h2>Tela principal do gerenciador — qual organização funciona melhor?</h2>
+<p class="subtitle">Mesmo conteúdo nos dois: classificação do dia, robôs (regra × veto da IA), risco usado vs 55%, botões Atualizar / Parar tudo / Exportar / Importar. Clique para escolher.</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Painel único — tudo numa tela</h3>
+      <p>Olho rápido: barra de risco + dia + tabela de robôs + linha do tempo de decisões, tudo visível sem clicar.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Abas — Hoje | Robôs | IA | Pacote</h3>
+      <p>Tela inicial enxuta (só o essencial do dia); detalhes da IA, estatísticas e importação/exportação em abas separadas.</p>
+    </div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">A — Painel único (PROD · conta real)</div>
+    <div class="mockup-body" style="font-size:13px">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <b>29/10 09:06</b>
+        <span style="flex:1"></span>
+        <button class="mock-button">⟳ Atualizar decisão</button>
+        <button class="mock-button" style="background:#c0392b">■ Parar tudo</button>
+      </div>
+      <div style="margin-bottom:6px">Risco do dia: <b>R$ 730</b> de R$ 1.430 (55% de R$ 2.600) · Robôs ligados 3/4 (máx)</div>
+      <div style="height:10px;background:#ddd;border-radius:5px;margin-bottom:10px"><div style="width:51%;height:10px;background:#27ae60;border-radius:5px"></div></div>
+      <div style="border:1px solid #ccc;padding:6px;margin-bottom:8px">
+        <b>Dia (DeepSeek 09:05):</b> calmo 55% · gap baixa 10% · queda contínua 15% · choque 0%<br>
+        <i>"Fed manteve 3,75–4% como esperado; sem surpresa; gap −0,2%."</i><br>
+        Próximo evento: <b>10:30 PIB EUA</b> — bloqueio 10:15–10:45
+      </div>
+      <table style="width:100%;border-collapse:collapse">
+        <tr style="text-align:left"><th>Robô</th><th>Regra</th><th>IA</th><th>Estado</th><th>Stop</th><th>P/L hoje</th></tr>
+        <tr><td>DELTA v23</td><td>ligar</td><td>ok</td><td style="color:#27ae60">● ligado</td><td>250</td><td>+40</td></tr>
+        <tr><td>QUEN v34</td><td>ligar</td><td>ok</td><td style="color:#27ae60">● ligado</td><td>130</td><td>0</td></tr>
+        <tr><td>CCI v24</td><td>ligar</td><td style="color:#c0392b">vetou</td><td style="color:#999">○ desligado</td><td>100</td><td>—</td></tr>
+        <tr><td>TANGO v3</td><td>ligar</td><td>ok</td><td style="color:#27ae60">● ligado</td><td>250</td><td>0</td></tr>
+        <tr><td>DELTA v24</td><td>não (calmo)</td><td>—</td><td style="color:#999">○ desligado</td><td>250</td><td>—</td></tr>
+        <tr><td>ROMEO v13</td><td>não (máx)</td><td>—</td><td style="color:#999">○ desligado</td><td>109</td><td>—</td></tr>
+      </table>
+      <div style="margin-top:8px;color:#666">08:40 pré-abertura · 09:05 gap · IA 2/10 hoje · Pacote LAB de 26/10 ✓ &nbsp; <u>Exportar</u> · <u>Importar</u></div>
+    </div>
+  </div>
+  <div class="mockup">
+    <div class="mockup-header">B — Abas (PROD · conta real)</div>
+    <div class="mockup-body" style="font-size:13px">
+      <div class="mock-nav"><b>Hoje</b> | Robôs | IA | Pacote</div>
+      <div style="display:flex;gap:8px;margin:10px 0">
+        <button class="mock-button">⟳ Atualizar decisão</button>
+        <button class="mock-button" style="background:#c0392b">■ Parar tudo</button>
+      </div>
+      <div style="font-size:22px;margin-bottom:4px">Dia <b>CALMO</b></div>
+      <div style="margin-bottom:8px">Risco R$ 730 / 1.430 · 3 de 4 robôs</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div style="border:1px solid #27ae60;padding:6px">● DELTA v23 <br>+40</div>
+        <div style="border:1px solid #27ae60;padding:6px">● QUEN v34 <br>0</div>
+        <div style="border:1px solid #27ae60;padding:6px">● TANGO v3 <br>0</div>
+        <div style="border:1px solid #ccc;padding:6px;color:#999">○ CCI v24 <br>vetado IA</div>
+        <div style="border:1px solid #ccc;padding:6px;color:#999">○ DELTA v24</div>
+        <div style="border:1px solid #ccc;padding:6px;color:#999">○ ROMEO v13</div>
+      </div>
+      <div style="margin-top:10px;color:#666">Próximo: 10:30 PIB EUA (bloqueio 10:15–10:45)</div>
+      <div style="margin-top:10px;border-top:1px dashed #ccc;padding-top:6px;color:#888">
+        Aba <b>Robôs</b>: estatística por tipo de dia + motivo da regra<br>
+        Aba <b>IA</b>: texto completo de cada consulta, notícias usadas, vetos<br>
+        Aba <b>Pacote</b>: Exportar (LAB) / Importar (PROD), validade, versões
+      </div>
+    </div>
+  </div>
+</div>

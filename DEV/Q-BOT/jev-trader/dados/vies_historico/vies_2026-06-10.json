@@ -1,0 +1,16 @@
+{
+  "data": "2026-06-10",
+  "vies": "baixa",
+  "forca": "forte",
+  "nota_tradingagents": "Sell",
+  "ticker": "WINM26",
+  "resumo": "…nto acima da 10 EMA (179.692) e da 200 SMA (182.872) com volume anula o viés; stop em 180.900–181.200 encerra a operação; rompimento com volume abaixo de 175.170–175.400 confirma a continuação e justifica manter o quarto final com stop móvel. Lacunas declaradas: não há dados de USD/BRL, DI/Selic e Copom, fluxo estrangeiro, commodities, futuros de NY nem leitura intradiária — sem esses insumos, manter o tamanho na faixa inferior (35%). **Price Target**: 175500.0 **Time Horizon**: Intradiário (day trade); novas entradas somente até 15/06, gestão/migração para WINQ26 antes do vencimento em 17/06",
+  "tese_touro": "…Stop:** 174.800 (abaixo do suporte 175.170/175.400 e da mínima de 08/06) → risco ~**1.800 pontos** - **Alvo 1:** 178.010 (máxima de 09/06) → +1.200 pts - **Alvo 2:** 179.692 (10 EMA) → +2.900 pts - **Alvo 3 (extensão):** 180.500 → +3.700 pts **Relação risco/retorno no alvo 2: ~1,6:1. No alvo 3: ~2:1.** Com ATR de 3.032, o stop de 1.800 pontos é apertado, mas **estrutural** — está abaixo de um suporte testado três vezes. Se esse suporte romper com volume, o trade está errado e saímos. Se segurar — e tudo indica que segura — o repique é rápido e violento. --- ## 8. Conclusão O urso vai olhar o gráfico de dois meses e dizer \"tendência de baixa\". Eu olho o gráfico de **três sessões** e vejo: 1. **Suporte triplo defendido** (175.400–175.500) 2. **Divergência de RSI** (preço em mínima, RSI subindo) 3. **Volume de capitulação** (maior da janela, sem rompimento) 4. **Compressão de ATR** (energia acumulando) 5. **Extensão extrema** vs. 50 SMA (mola comprimida) 6. **Candle de rejeição** em 09/06 (fechou 1.300 pts acima da mínima) **Viés para a sessão: ALTISTA tático em `WINM26`, comprando a defesa do suporte 175.400–175.500 com alvo na 10 EMA (179.692).** Não é aposta contra a tendência estrutural — é aproveitar a assimetria que o pânico vendedor criou em cima de um suporte que o mercado já defendeu três vezes. O urso que vender novas mínimas abaixo de 175.400 está vendendo no pior preço possível, com stop apertado e alvo já testado. **A assimetria está do meu lado. Vamos ao debate.**",
+  "tese_urso": "Bear Analyst:",
+  "agenda_dia": "",
+  "modelos": {
+    "deep": "deepseek/deepseek-v4.1-flash",
+    "quick": "deepseek/deepseek-v4.1-flash"
+  },
+  "gerado_em": "2026-09-25T02:04:14"
+}
