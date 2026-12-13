@@ -287,6 +287,9 @@ void CheckMainEntrySignal()
 
    if(bullWaveStructure) g_cntWaveMatch++;
 
+   CloseAllOrders();
+   g_cntOrderAttempt = 0;
+
    if(bullWaveStructure && highVol && dropFromHighPct >= InpMinRetractionPct && farFromResistance)
    {
       double lot = NormalizeLot(InpInitialLot);
@@ -413,6 +416,8 @@ void ManageOpenPositions()
          double avgLot = NormalizeLot(InpAvgLot);
          if(rejectionSignal && avgLot > 0 && (GetTotalVolume() + avgLot) <= InpMaxTotalLot)
          {
+            CloseAllOrders();
+         
             if(mainType == POSITION_TYPE_BUY)
                trade.Buy(avgLot, _Symbol, ask, 0, 0, InpOrderComment + "_AVG");
             else
@@ -468,10 +473,13 @@ void ManageOpenPositions()
       double microLot = NormalizeLot(InpMicroLot);
       if(microLot > 0 && (GetTotalVolume() + microLot) <= InpMaxTotalLot)
       {
-         if(mainType == POSITION_TYPE_BUY && g_s15Bars[0].close > g_s15Bars[1].high && g_s15Bars[1].low < g_s15Bars[2].low)
+         if(mainType == POSITION_TYPE_BUY && g_s15Bars[0].close > g_s15Bars[1].high && g_s15Bars[1].low < g_s15Bars[2].low){
+            CloseAllOrders();
             trade.Buy(microLot, _Symbol, ask, 0, 0, InpOrderComment + "_MICRO");
-         else if(mainType == POSITION_TYPE_SELL && g_s15Bars[0].close < g_s15Bars[1].low && g_s15Bars[1].high > g_s15Bars[2].high)
+         } else if(mainType == POSITION_TYPE_SELL && g_s15Bars[0].close < g_s15Bars[1].low && g_s15Bars[1].high > g_s15Bars[2].high){
+            CloseAllOrders();
             trade.Sell(microLot, _Symbol, bid, 0, 0, InpOrderComment + "_MICRO");
+         }
       }
    }
 }
@@ -608,6 +616,20 @@ void CloseAllPositions(string reason)
       double pnl = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
       if(trade.PositionClose(ticket))
          g_dailyRealized += pnl;
+   }
+}
+
+void CloseAllOrders()
+{
+   Print("Encerrando todas as orders pendente");
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      ulong ticket = OrderGetTicket(i);
+      if(!OrderSelect(ticket)) continue;
+      if(OrderGetString(ORDER_SYMBOL) != _Symbol) continue;
+      if(OrderGetInteger(ORDER_MAGIC) != InpMagicNumber) continue;
+
+      trade.OrderDelete(ticket);
    }
 }
 

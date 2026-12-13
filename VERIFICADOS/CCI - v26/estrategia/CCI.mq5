@@ -55,11 +55,11 @@ input int                        inp_maximo_abertos                     = 5;
 //=============================================================================
 input group "Horários"
 //=============================================================================
-input ENUM_TIMES                 entrada1_inicio                        = TIME_1430;
-input ENUM_TIMES                 entrada1_termino                       = TIME_1530;
-input ENUM_TIMES                 entrada2_inicio                        = TIME_1430;
-input ENUM_TIMES                 entrada2_termino                       = TIME_1530;
-input ENUM_TIMES                 termino                                = TIME_1730;
+input ENUM_TIMES                 manha_inicio                        = TIME_1430;
+input ENUM_TIMES                 manha_termino                       = TIME_1530;
+input ENUM_TIMES                 tarde_inicio                        = TIME_1430;
+input ENUM_TIMES                 tarde_termino                       = TIME_1530;
+input ENUM_TIMES                 termino                             = TIME_1730;
 
 //=============================================================================
 input group "--- Slippage ---"
@@ -295,8 +295,8 @@ void OnTick(){
 
    //--- v24: sinal PURO de mercado (sem travas de estado) -> filtro externo por arquivo
    bool depoisTermino = time > retornaData(termino);
-   bool sinalCompra = close[0] < m[0] && cc[1] < mc[1] && cc[0] > mc[0] && time > retornaData(entrada1_inicio) && time < retornaData(entrada1_termino) && m[0] > m[2] && rsi1[0] < rsi_valor1;
-   bool sinalVenda  = close[0] > m[0] && cc[1] > mc[1] && cc[0] < mc[0] && time > retornaData(entrada2_inicio) && time < retornaData(entrada2_termino) && m[0] < m[2] && rsi2[0] > rsi_valor2;
+   bool sinalCompra = close[0] < m[0] && cc[1] < mc[1] && cc[0] > mc[0] && ((time > retornaData(entrada1_inicio) && time < retornaData(entrada1_termino)) || (time > retornaData(entrada2_inicio) && time < retornaData(entrada2_termino))) && m[0] > m[2] && rsi1[0] < rsi_valor1;
+   bool sinalVenda  = close[0] > m[0] && cc[1] > mc[1] && cc[0] < mc[0] && ((time > retornaData(entrada1_inicio) && time < retornaData(entrada1_termino)) || (time > retornaData(entrada2_inicio) && time < retornaData(entrada2_termino))) && m[0] < m[2] && rsi2[0] > rsi_valor2;
    bool operavel = !breakMaxLoss && !depoisTermino && m_bot.numPosicao() == 0;
 
    if(breakMaxLoss) {
