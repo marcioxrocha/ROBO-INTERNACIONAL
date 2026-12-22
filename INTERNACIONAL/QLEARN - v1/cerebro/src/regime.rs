@@ -67,8 +67,19 @@ mod testes {
     fn obs(ema_r: f64, ema_l: f64, fech: f64, adx: f64, razao: f64, rsi: f64, dentro_bb: bool) -> Obs {
         // fechamento 100 => natr = atr; natr_media 1.0 => razao = atr.
         let (bb_sup, bb_inf) = if dentro_bb { (fech + 10.0, fech - 10.0) } else { (fech - 1.0, fech - 10.0) };
-        let k = fech / 100.0;
-        Obs { ema_rapida: ema_r, ema_lenta: ema_l, fechamento: fech, adx, atr: razao * k, natr_media: 1.0, rsi, bb_sup, bb_inf }
+        // Busca atr/natr_media (a +-16 ulp do valor ideal) com razao calculada exatamente igual a pedida.
+        let atr0 = (razao * fech / 100.0).to_bits() as i64;
+        let nm0 = 1.0f64.to_bits() as i64;
+        let mut achou = None;
+        'busca: for da in 0..=32i64 {
+            for dn in 0..=32i64 {
+                let atr = f64::from_bits((atr0 + (da - 16)) as u64);
+                let nm = f64::from_bits((nm0 + (dn - 16)) as u64);
+                if (atr / fech * 100.0) / nm == razao { achou = Some((atr, nm)); break 'busca; }
+            }
+        }
+        let (atr, nm) = achou.expect("helper obs: razao inexata");
+        Obs { ema_rapida: ema_r, ema_lenta: ema_l, fechamento: fech, adx, atr, natr_media: nm, rsi, bb_sup, bb_inf }
     }
     fn alta(adx: f64, razao: f64) -> Obs { obs(110.0, 100.0, 120.0, adx, razao, 50.0, true) }
     fn reg(o: &Obs) -> u8 { regime(o, &Config::default()) }
@@ -91,10 +102,16 @@ mod testes {
         o.rsi = 0.0; assert_eq!(estado(&o, &c), 30);
     }
     #[test] fn limites_exatos() {
-        assert_eq!(reg(&alta(25.0, 1.0)), 1);
-        assert_eq!(reg(&alta(20.0, 1.0)), 9);
-        assert_eq!(reg(&alta(30.0, 1.3)), 1);
-        assert_eq!(reg(&alta(30.0, 0.8)), 1);
+        let l = |adx: f64, razao: f64| reg(&obs(95.0, 90.0, 100.0, adx, razao, 50.0, true));
+        assert_eq!(l(25.0, 1.0), 1);
+        assert_eq!(l(20.0, 1.0), 9);
+        assert_eq!(l(30.0, 1.3), 1);
+        assert_eq!(l(30.0, 0.8), 1);
+    }
+    #[test] fn lateral_calmo_mesmo_fora_bb() { assert_eq!(reg(&obs(100.0, 100.0, 100.0, 15.0, 1.2, 50.0, false)), 6); }
+    #[test] fn caos_limite_vol_caos() {
+        assert_eq!(reg(&obs(100.0, 100.0, 100.0, 15.0, 1.8, 50.0, true)), 7);
+        assert_eq!(reg(&obs(100.0, 100.0, 100.0, 15.0, 1.81, 50.0, true)), 8);
     }
     #[test] fn obs_invalida() {
         assert!(obs(110.0, 100.0, 120.0, 30.0, 1.0, 50.0, true).valida());
