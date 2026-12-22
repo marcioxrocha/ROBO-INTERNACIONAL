@@ -671,3 +671,50 @@ fn mensal_continuar_reaproveita_sem_treinar() {
     assert_eq!(std::fs::read_to_string(&out1).unwrap(), std::fs::read_to_string(&out2).unwrap());
     let _ = std::fs::remove_dir_all(&raiz);
 }
+
+#[test]
+fn mensal_continuar_retreina_tabela_incompleta() {
+    let raiz = pasta("mensal_inc");
+    let csv = csv_6_meses(&raiz);
+    let cen = cenarios(&raiz, &["a;1;2;0;0"]);
+    let (out, ref_trab, trab) = (raiz.join("m.csv"), raiz.join("ref"), raiz.join("trab"));
+    let args = |t: &Path, ep: &'static str| -> Vec<String> {
+        ["--inicio", "2025-01", "--fim", "2025-02", "--janelas", "3,fixa", "--epocas", ep, "--epocas-fixa", ep, "--trabalho"]
+            .iter()
+            .map(|x| x.to_string())
+            .chain([s(t).to_string()])
+            .collect()
+    };
+    let rodar = |extra: Vec<String>| {
+        let e: Vec<&str> = extra.iter().map(String::as_str).collect();
+        mensal(&csv, &cen, &out, &e)
+    };
+    // referência: tudo treinado de uma vez com 2 épocas; cada tabela termina com a marca
+    ok(&rodar(args(&ref_trab, "2")));
+    let jan = |t: &Path| t.join("3").join("1_2").join("2025-01");
+    let fev = |t: &Path| t.join("3").join("1_2").join("2025-02");
+    let fixa = |t: &Path| t.join("fixa").join("1_2");
+    for p in [jan(&ref_trab), fev(&ref_trab), fixa(&ref_trab)] {
+        assert!(p.join("completo").is_file(), "{}", p.display());
+    }
+    // simula um treino interrompido: tabela de janeiro e a fixa com 1 época e sem a marca
+    ok(&rodar(args(&trab, "1")));
+    std::fs::remove_file(jan(&trab).join("completo")).unwrap();
+    std::fs::remove_file(fixa(&trab).join("completo")).unwrap();
+    let fev_antes = std::fs::read(bin(&fev(&trab))).unwrap();
+    let mut com = args(&trab, "2");
+    com.push("--continuar".to_string());
+    let o = rodar(com);
+    ok(&o);
+    let e = erro(&o);
+    assert!(e.contains("incompleta"), "{}", e);
+    // as incompletas foram treinadas do zero (não somadas): iguais às da referência
+    assert_eq!(estado(&jan(&trab)).tabela, estado(&jan(&ref_trab)).tabela);
+    assert_eq!(estado(&jan(&trab)).episodios_offline, estado(&jan(&ref_trab)).episodios_offline);
+    assert_eq!(estado(&fixa(&trab)).tabela, estado(&fixa(&ref_trab)).tabela);
+    assert!(jan(&trab).join("completo").is_file() && fixa(&trab).join("completo").is_file());
+    // a completa (fevereiro, 1 época) foi reaproveitada sem treinar
+    assert_eq!(std::fs::read(bin(&fev(&trab))).unwrap(), fev_antes);
+    assert!(e.contains("reaproveitada"), "{}", e);
+    let _ = std::fs::remove_dir_all(&raiz);
+}

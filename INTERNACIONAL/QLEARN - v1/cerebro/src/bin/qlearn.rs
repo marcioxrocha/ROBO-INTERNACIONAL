@@ -24,7 +24,7 @@ const USO: &str = "uso:
   qlearn mensal --csv <pasta>[,<pasta>...] --chave <k> --inicio AAAA-MM --fim AAAA-MM --janelas <lista|peso|fixa>
                 --epocas <N> --cenarios <arq> [--meia-vida <meses>] [--fixa-ate AAAA-MM] [--epocas-fixa <N>]
                 [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
-                (mensal --continuar REAPROVEITA as tabelas existentes, sem treinar)
+                (mensal --continuar REAPROVEITA as tabelas completas, sem treinar; as incompletas treinam de novo)
   qlearn inspecionar --dados <pasta> --chave <k> [--pacote <arq>] [--peso-demo 3] --saida <csv>
   qlearn empacotar --dados <pasta> --chave <k> --destino <pasta>
   qlearn desempacotar --pacote <arq> --dados <pasta> [--substituir]";
@@ -747,12 +747,27 @@ fn treinar_ou_reaproveitar(
     epocas: u32,
     peso: Option<&dyn Fn(i64) -> f64>,
 ) -> R<()> {
-    if cfg.continuar && caminho_fonte(pasta, cfg.chave, Fonte::Backtest).exists() {
-        eprintln!("{}: tabela reaproveitada", pasta.display());
-        return Ok(());
+    let bt = caminho_fonte(pasta, cfg.chave, Fonte::Backtest);
+    let marca = pasta.join(MARCA_COMPLETA);
+    if cfg.continuar && bt.exists() {
+        if marca.exists() {
+            eprintln!("{}: tabela reaproveitada", pasta.display());
+            return Ok(());
+        }
+        // o treino grava a cada época: sem a marca, a tabela parou no meio e não pode ser somada
+        eprintln!("{}: tabela incompleta (sem a marca '{}'): treinada de novo do zero", pasta.display(), MARCA_COMPLETA);
+        std::fs::remove_file(&bt).map_err(|e| falha(format!("nao foi possivel apagar {}: {}", bt.display(), e)))?;
     }
-    treinar_tabela(pasta, cfg.chave, c, d, epocas, peso)
+    if marca.exists() {
+        std::fs::remove_file(&marca).map_err(|e| falha(format!("nao foi possivel apagar {}: {}", marca.display(), e)))?;
+    }
+    treinar_tabela(pasta, cfg.chave, c, d, epocas, peso)?;
+    std::fs::write(&marca, format!("{} epocas\n", epocas)).map_err(|e| falha(format!("erro gravando {}: {}", marca.display(), e)))
 }
+
+/// Arquivo gravado na pasta da tabela do `mensal` só depois da última época: `--continuar` só reaproveita
+/// tabelas com ele.
+const MARCA_COMPLETA: &str = "completo";
 
 #[allow(clippy::too_many_arguments)]
 fn mensal_tudo(
