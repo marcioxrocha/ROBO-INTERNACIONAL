@@ -18,7 +18,7 @@ use crate::pausa;
 use crate::politica::{epsilon, escolher, Rng};
 use crate::recompensa::recompensa;
 use crate::regime::{estado, regime, Obs, REGIME_CAOS};
-use crate::tabela::{combinar, max_valido, Tabela, MANTER};
+use crate::tabela::{combinar, max_valido, Tabela, COMPRAR, MANTER, VENDER};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -116,6 +116,11 @@ pub struct Agente {
     pacote_criado_em: i64,
     /// `liberar_pausa` soltou uma pausa existente na abertura.
     pausa_liberada: bool,
+    /// Contagem diária de entradas (só em memória; a EA reabastece com `definir_trades_hoje`).
+    dia_atual: i64,
+    entradas_hoje: u32,
+    /// A última decisão foi uma entrada contada (para `acao_nao_executada` devolver a vaga).
+    ultima_entrada: bool,
 }
 
 fn ligado(v: f64) -> bool {
@@ -206,6 +211,9 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
         pacote_geracao: 0,
         pacote_criado_em: 0,
         pausa_liberada: false,
+        dia_atual: -1,
+        entradas_hoje: 0,
+        ultima_entrada: false,
     };
     let c_bt = caminho_fonte(pasta_dados, chave, Fonte::Backtest);
     let c_dm = caminho_fonte(pasta_dados, chave, Fonte::Demo);
@@ -427,6 +435,12 @@ impl Agente {
             // não aplica o pendente nem consome a recompensa: ficam para a próxima barra válida
             return Decisao { aviso: AVISO_OBS_INVALIDA, epsilon: eps, ..Decisao::default() };
         }
+        self.ultima_entrada = false;
+        let dia = o.dia as i64;
+        if dia != self.dia_atual {
+            self.dia_atual = dia;
+            self.entradas_hoje = 0;
+        }
         let releitura_recusada = self.reler_se_mudou();
         self.refazer_combinada();
         let reg = regime(o, &self.c);
@@ -471,9 +485,15 @@ impl Agente {
         // 3. escolhe
         let mut rng = self.rng();
         let t = self.tabela_decisao();
-        let (a, exploracao) = escolher(t, lado, s, eps, reg == REGIME_CAOS, self.c.margem_caos, &mut rng);
+        let limiar = if reg == REGIME_CAOS { self.c.limiar_entrada.max(self.c.margem_caos) } else { self.c.limiar_entrada };
+        let pode_entrar = self.c.max_trades_dia < 0.5 || self.entradas_hoje < self.c.max_trades_dia as u32;
+        let (a, exploracao) = escolher(t, lado, s, eps, limiar, pode_entrar, &mut rng);
         let q = t.q[lado as usize][s as usize][a as usize];
         self.guardar_rng(rng);
+        if a == COMPRAR || a == VENDER {
+            self.entradas_hoje = self.entradas_hoje.saturating_add(1);
+            self.ultima_entrada = true;
+        }
         if self.aprende() {
             self.pendente = Some((lado, s, a));
         }
@@ -538,9 +558,21 @@ impl Agente {
 
     /// A ação decidida não foi executada (lote mínimo, recusa): o passo pendente vira "manter".
     pub fn acao_nao_executada(&mut self) {
+        if self.ultima_entrada {
+            self.entradas_hoje = self.entradas_hoje.saturating_sub(1);
+            self.ultima_entrada = false;
+        }
         if let Some(p) = self.pendente.as_mut() {
             p.2 = MANTER;
         }
+    }
+
+    /// Informa quantas entradas já houve no dia `dia` (a EA chama no `OnInit`, depois de contar
+    /// o histórico), para o teto diário valer após um reinício no meio do dia.
+    pub fn definir_trades_hoje(&mut self, dia: i64, n: u32) {
+        self.dia_atual = dia;
+        self.entradas_hoje = n;
+        self.ultima_entrada = false;
     }
 
     /// Fim de episódio (época do treinador): descarta passo e recompensa pendentes.
@@ -650,6 +682,7 @@ mod testes {
             rsi: faixa as f64 * 10.0 + 5.0,
             bb_sup: 105.0,
             bb_inf: 95.0,
+            dia: 20000.0,
         };
         assert_eq!(estado(&o, &Config::default()), s);
         o
@@ -1465,6 +1498,94 @@ mod testes {
         assert_eq!(t.n[0][37][COMPRAR as usize], 0);
         assert_eq!(t.q[0][37][COMPRAR as usize], 5.0);
         ag.fechar().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn obs_dia(s: u8, dia: f64) -> Obs {
+        Obs { dia, ..obs(s) }
+    }
+
+    /// Config sem exploracao, entra sempre (limiar muito negativo) e com teto.
+    fn c_teto(teto: f64) -> Config {
+        Config { limiar_entrada: -1e9, max_trades_dia: teto, ..c0() }
+    }
+
+    #[test]
+    fn teto_diario_limita_entradas() {
+        let d = pasta("teto");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_teto(2.0)).unwrap();
+        let mut entradas = 0;
+        for _ in 0..10 {
+            // alterna: sem posicao, depois "fechou" e volta a ficar sem posicao
+            let dec = ag.decidir(&obs_dia(37, 20000.0), 0);
+            if dec.acao == COMPRAR as f64 || dec.acao == VENDER as f64 {
+                entradas += 1;
+            }
+        }
+        assert_eq!(entradas, 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn sem_teto_entra_sempre() {
+        let d = pasta("sem_teto");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_teto(0.0)).unwrap();
+        for _ in 0..10 {
+            let a = ag.decidir(&obs_dia(37, 20000.0), 0).acao;
+            assert!(a == COMPRAR as f64 || a == VENDER as f64);
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn teto_reinicia_no_dia_seguinte() {
+        let d = pasta("teto_dia");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_teto(1.0)).unwrap();
+        assert_ne!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        assert_eq!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        assert_ne!(ag.decidir(&obs_dia(37, 20001.0), 0).acao, MANTER as f64);
+        assert_eq!(ag.decidir(&obs_dia(37, 20001.0), 0).acao, MANTER as f64);
+        // tempo andando para tras: apenas reinicia no novo dia, sem panico
+        assert_ne!(ag.decidir(&obs_dia(37, 19999.0), 0).acao, MANTER as f64);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn acao_nao_executada_devolve_vaga() {
+        let d = pasta("devolve_vaga");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_teto(1.0)).unwrap();
+        assert_ne!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        ag.acao_nao_executada();
+        // a vaga voltou: pode entrar de novo
+        assert_ne!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        // chamar de novo sem nova entrada nao devolve duas vezes
+        ag.acao_nao_executada();
+        ag.acao_nao_executada();
+        assert_ne!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        assert_eq!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn acao_nao_executada_devolve_vaga_sem_aprender() {
+        // Otimizacao nao guarda passo pendente, mas a vaga tambem volta
+        let d = pasta("devolve_vaga_otim");
+        grava_fonte(&d, Fonte::Backtest, &c_teto(1.0), |_| {});
+        let mut ag = abrir(&d, &d, K, Ambiente::Otimizacao, c_teto(1.0)).unwrap();
+        assert_ne!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        ag.acao_nao_executada();
+        assert_ne!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn definir_trades_hoje_respeita_teto() {
+        let d = pasta("trades_hoje");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_teto(2.0)).unwrap();
+        ag.definir_trades_hoje(20000, 2);
+        assert_eq!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        // no dia seguinte volta a operar
+        assert_ne!(ag.decidir(&obs_dia(37, 20001.0), 0).acao, MANTER as f64);
         let _ = std::fs::remove_dir_all(&d);
     }
 

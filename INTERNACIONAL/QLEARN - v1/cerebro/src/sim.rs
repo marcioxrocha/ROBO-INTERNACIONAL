@@ -41,6 +41,7 @@ impl Barra {
             rsi: self.rsi,
             bb_sup: self.bb_sup,
             bb_inf: self.bb_inf,
+            dia: 0.0,
         }
     }
 }

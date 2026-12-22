@@ -15,6 +15,8 @@ pub struct Obs {
     pub rsi: f64,
     pub bb_sup: f64,
     pub bb_inf: f64,
+    /// Dias desde 1970-01-01 no horario do servidor: `floor(tempo_unix / 86400)`.
+    pub dia: f64,
 }
 
 /// Regime "caos": entradas so com folga `margem_caos` sobre manter.
@@ -29,13 +31,14 @@ impl Obs {
     pub fn valida(&self) -> bool {
         let finitos = [
             self.ema_rapida, self.ema_lenta, self.fechamento, self.adx, self.atr,
-            self.natr_media, self.rsi, self.bb_sup, self.bb_inf,
+            self.natr_media, self.rsi, self.bb_sup, self.bb_inf, self.dia,
         ];
         finitos.iter().all(|v| v.is_finite())
             && self.fechamento > 0.0
             && self.atr > 0.0
             && self.natr_media > 0.0
             && (0.0..=100.0).contains(&self.rsi)
+            && self.dia >= 0.0
     }
 }
 
@@ -82,7 +85,7 @@ mod testes {
             }
         }
         let (atr, nm) = achou.expect("helper obs: razao inexata");
-        Obs { ema_rapida: ema_r, ema_lenta: ema_l, fechamento: fech, adx, atr, natr_media: nm, rsi, bb_sup, bb_inf }
+        Obs { ema_rapida: ema_r, ema_lenta: ema_l, fechamento: fech, adx, atr, natr_media: nm, rsi, bb_sup, bb_inf, dia: 0.0 }
     }
     fn alta(adx: f64, razao: f64) -> Obs { obs(110.0, 100.0, 120.0, adx, razao, 50.0, true) }
     fn reg(o: &Obs) -> u8 { regime(o, &Config::default()) }
@@ -124,8 +127,14 @@ mod testes {
         let mut o = alta(30.0, 1.0); o.adx = f64::INFINITY; assert!(!o.valida());
         let mut o = alta(30.0, 1.0); o.rsi = 101.0; assert!(!o.valida());
     }
+    #[test] fn obs_dia_invalido_e_invalida() {
+        let mut o = alta(30.0, 1.0); o.dia = 20000.0; assert!(o.valida());
+        let mut o = alta(30.0, 1.0); o.dia = f64::NAN; assert!(!o.valida());
+        let mut o = alta(30.0, 1.0); o.dia = -1.0; assert!(!o.valida());
+        let mut o = alta(30.0, 1.0); o.dia = f64::INFINITY; assert!(!o.valida());
+    }
     #[test] fn nao_entra_em_panico() {
-        let o = Obs { ema_rapida: f64::NAN, ema_lenta: f64::NAN, fechamento: 0.0, adx: f64::NAN, atr: 0.0, natr_media: 0.0, rsi: f64::NAN, bb_sup: f64::NAN, bb_inf: f64::NAN };
+        let o = Obs { ema_rapida: f64::NAN, ema_lenta: f64::NAN, fechamento: 0.0, adx: f64::NAN, atr: 0.0, natr_media: 0.0, rsi: f64::NAN, bb_sup: f64::NAN, bb_inf: f64::NAN, dia: 0.0 };
         assert!(reg(&o) <= 9);
         assert!(estado(&o, &Config::default()) <= 99);
     }

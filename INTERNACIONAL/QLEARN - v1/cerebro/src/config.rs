@@ -4,7 +4,10 @@
 pub const VERSAO_CODIFICACAO: u32 = 1;
 
 /// Número de valores `f64` da configuração.
-pub const N_CAMPOS: usize = 67;
+pub const N_CAMPOS: usize = 69;
+
+/// Quantidade de valores da configuração antiga (sem limiar de entrada e teto diário).
+pub const N_CAMPOS_ANTIGO: usize = 67;
 
 /// Só `f64` (sem padding) para casar byte a byte com a struct MQL5.
 #[repr(C)]
@@ -54,6 +57,11 @@ pub struct Config {
     pub mult_lote: [f64; 10],
     // 66
     pub pausa_aprender: f64,
+    // 67-68 (fora do hash)
+    /// Folga mínima de Q(entrar) sobre Q(manter) para abrir posição (pode ser negativa).
+    pub limiar_entrada: f64,
+    /// Máximo de entradas por dia; 0 = sem teto.
+    pub max_trades_dia: f64,
 }
 
 impl Default for Config {
@@ -99,6 +107,8 @@ impl Default for Config {
             mult_tp: [1.5, 1.0, 1.5, 1.5, 1.0, 1.5, 0.6, 0.6, 1.0, 1.0],
             mult_lote: [1.0, 1.0, 0.5, 1.0, 1.0, 0.5, 1.0, 0.7, 0.3, 0.8],
             pausa_aprender: 0.0,
+            limiar_entrada: 0.0,
+            max_trades_dia: 0.0,
         }
     }
 }
@@ -126,9 +136,10 @@ impl Config {
         fnv1a64(&buf)
     }
 
-    /// Reconstrói a configuração a partir de 67 valores na ordem da struct.
+    /// Reconstrói a configuração a partir de 69 valores na ordem da struct, ou de 67 (formato
+    /// antigo: `limiar_entrada` e `max_trades_dia` ficam no padrão).
     pub fn de_slice(v: &[f64]) -> Option<Config> {
-        if v.len() != N_CAMPOS {
+        if v.len() != N_CAMPOS && v.len() != N_CAMPOS_ANTIGO {
             return None;
         }
         let mut c = Config::default();
@@ -172,10 +183,14 @@ impl Config {
         c.mult_tp.copy_from_slice(&v[46..56]);
         c.mult_lote.copy_from_slice(&v[56..66]);
         c.pausa_aprender = v[66];
+        if v.len() == N_CAMPOS {
+            c.limiar_entrada = v[67];
+            c.max_trades_dia = v[68];
+        }
         Some(c)
     }
 
-    /// Os 67 valores na ordem da struct.
+    /// Os 69 valores na ordem da struct.
     pub fn para_vec(&self) -> Vec<f64> {
         let mut v = vec![
             self.ema_rapida,
@@ -219,6 +234,8 @@ impl Config {
         v.extend_from_slice(&self.mult_tp);
         v.extend_from_slice(&self.mult_lote);
         v.push(self.pausa_aprender);
+        v.push(self.limiar_entrada);
+        v.push(self.max_trades_dia);
         v
     }
 }
@@ -261,16 +278,35 @@ mod testes {
     }
 
     #[test]
-    fn config_tem_67_f64() {
-        assert_eq!(std::mem::size_of::<Config>(), 67 * 8);
+    fn config_69_campos() {
+        assert_eq!(std::mem::size_of::<Config>(), 69 * 8);
+    }
+
+    #[test]
+    fn config_67_valores_usa_padroes() {
+        let v = Config::default().para_vec();
+        let c = Config::de_slice(&v[..67]).expect("67 valores");
+        assert_eq!(c.limiar_entrada, 0.0);
+        assert_eq!(c.max_trades_dia, 0.0);
+        assert_eq!(c.pausa_aprender, v[66]);
+        assert!(Config::de_slice(&v[..68]).is_none());
+    }
+
+    #[test]
+    fn hash_ignora_limiar_e_teto() {
+        let base = Config::default();
+        let mut c = base;
+        c.limiar_entrada = -0.4;
+        c.max_trades_dia = 3.0;
+        assert_eq!(c.hash(), base.hash());
     }
 
     #[test]
     fn vec_ida_e_volta() {
         let c = Config::default();
         let v = c.para_vec();
-        assert_eq!(v.len(), 67);
-        let c2 = Config::de_slice(&v).expect("67 valores");
+        assert_eq!(v.len(), 69);
+        let c2 = Config::de_slice(&v).expect("69 valores");
         assert_eq!(c2.para_vec(), v);
         assert!(Config::de_slice(&v[..66]).is_none());
     }
