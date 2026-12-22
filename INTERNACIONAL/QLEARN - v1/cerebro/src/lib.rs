@@ -1,3 +1,4 @@
+pub mod agente;
 pub mod arquivo;
 pub mod config;
 pub mod fonte;
