@@ -718,3 +718,211 @@ fn mensal_continuar_retreina_tabela_incompleta() {
     assert!(e.contains("reaproveitada"), "{}", e);
     let _ = std::fs::remove_dir_all(&raiz);
 }
+
+// ---------------------------------------------------------------- sementes, min-visitas, ruido
+
+fn varrer_sementes(csv: &Path, trabalho: &Path, saida_csv: &Path, extra: &[&str]) -> Output {
+    let mut a = vec![
+        "varrer", "--csv", s(csv), "--chave", K, "--epocas", "2", "--ksl", "1", "--ktp", "2", "--limiares", "0",
+        "--tetos", "0", "--saida", s(saida_csv), "--trabalho", s(trabalho),
+    ];
+    a.extend(extra);
+    qlearn(&a)
+}
+
+#[test]
+fn uma_semente_igual_ao_treino_atual() {
+    let raiz = pasta("k1");
+    let csv = raiz.join("csv");
+    gerar_csv(&csv, &Config::default(), 300);
+    // treinar: com e sem --sementes 1, o arquivo sai igual byte a byte
+    let (a, b) = (raiz.join("A"), raiz.join("B"));
+    ok(&treinar(&a, &csv, 3));
+    ok(&qlearn(&["treinar", "--dados", s(&b), "--csv", s(&csv), "--chave", K, "--epocas", "3", "--sementes", "1"]));
+    assert_eq!(std::fs::read(bin(&a)).unwrap(), std::fs::read(bin(&b)).unwrap());
+    assert!(!std::fs::read_dir(&b).unwrap().any(|e| e.unwrap().path().is_dir()), "sem subpasta");
+    // varrer: idem
+    let (t1, t2) = (raiz.join("t1"), raiz.join("t2"));
+    let (o1, o2) = (raiz.join("o1.csv"), raiz.join("o2.csv"));
+    ok(&varrer_sementes(&csv, &t1, &o1, &[]));
+    ok(&varrer_sementes(&csv, &t2, &o2, &["--sementes", "1"]));
+    assert_eq!(std::fs::read(&o1).unwrap(), std::fs::read(&o2).unwrap());
+    let f = |t: &Path| std::fs::read(caminho_fonte(&t.join("1_2"), K, Fonte::Backtest)).unwrap();
+    assert_eq!(f(&t1), f(&t2));
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn sementes_diferentes_dao_tabelas_diferentes() {
+    let raiz = pasta("kdif");
+    let csv = raiz.join("csv");
+    gerar_csv(&csv, &Config::default(), 300);
+    let (t, o) = (raiz.join("t"), raiz.join("o.csv"));
+    ok(&varrer_sementes(&csv, &t, &o, &["--sementes", "3"]));
+    let sub = |i: u32| ler(&caminho_fonte(&t.join("1_2").join(format!("s{}", i)), K, Fonte::Backtest)).unwrap();
+    let (s0, s1, s2) = (sub(0), sub(1), sub(2));
+    assert_ne!(s0.tabela, s1.tabela);
+    assert_ne!(s1.tabela, s2.tabela);
+    assert_ne!(s0.rng, s1.rng);
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn media_das_sementes_gravada() {
+    let raiz = pasta("kmedia");
+    let csv = raiz.join("csv");
+    gerar_csv(&csv, &Config::default(), 300);
+    let (t, o) = (raiz.join("t"), raiz.join("o.csv"));
+    ok(&varrer_sementes(&csv, &t, &o, &["--sementes", "3"]));
+    let pasta_par = t.join("1_2");
+    let sub: Vec<EstadoFonte> =
+        (0..3).map(|i| ler(&caminho_fonte(&pasta_par.join(format!("s{}", i)), K, Fonte::Backtest)).unwrap()).collect();
+    let media = ler(&caminho_fonte(&pasta_par, K, Fonte::Backtest)).unwrap();
+    let refs: Vec<&_> = sub.iter().map(|e| &e.tabela).collect();
+    assert_eq!(media.tabela, qlearn_cerebro::tabela::media_ponderada(&refs));
+    assert_eq!(media.episodios_offline, sub.iter().map(|e| e.episodios_offline).sum::<u64>());
+    assert!(media.episodios_offline > 0);
+    assert_eq!(media.hash, sub[0].hash);
+    assert_eq!(media.fonte, Fonte::Backtest);
+    assert_eq!(media.rng, Rng(Config::default().semente as u64));
+    // a média é uma tabela comum: o avaliar a lê
+    let o = qlearn(&["avaliar", "--dados", s(&pasta_par), "--csv", s(&csv), "--chave", K]);
+    ok(&o);
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn treinar_sementes_recusa_existente() {
+    let raiz = pasta("krec");
+    let csv = raiz.join("csv");
+    gerar_csv(&csv, &Config::default(), 300);
+    let dados = raiz.join("D");
+    ok(&treinar(&dados, &csv, 2));
+    let antes = std::fs::read(bin(&dados)).unwrap();
+    let args = ["treinar", "--dados", s(&dados), "--csv", s(&csv), "--chave", K, "--epocas", "2", "--sementes", "2"];
+    let o = qlearn(&args);
+    assert_eq!(o.status.code(), Some(1), "{}", erro(&o));
+    assert_eq!(std::fs::read(bin(&dados)).unwrap(), antes, "arquivo intacto");
+    // --substituir: o antigo vira .bak e a média ocupa o lugar
+    let mut a2 = args.to_vec();
+    a2.push("--substituir");
+    let o = qlearn(&a2);
+    ok(&o);
+    let bak = bin(&dados).with_extension("bak");
+    assert_eq!(std::fs::read(&bak).unwrap(), antes);
+    assert_ne!(std::fs::read(bin(&dados)).unwrap(), antes);
+    assert!(estado(&dados).episodios_offline > 0);
+    assert!(!std::fs::read_dir(&dados).unwrap().any(|e| e.unwrap().path().is_dir()), "sem subpastas no --dados");
+    // chave sem arquivo: não precisa de --substituir
+    let novo = raiz.join("N");
+    let o = qlearn(&["treinar", "--dados", s(&novo), "--csv", s(&csv), "--chave", K, "--epocas", "1", "--sementes", "2"]);
+    ok(&o);
+    assert!(bin(&novo).exists());
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+fn ler_linhas(p: &Path) -> Vec<String> {
+    std::fs::read_to_string(p).unwrap().lines().map(String::from).collect()
+}
+
+const CAB_RUIDO: &str =
+    "cenario;min_visitas;tabela;custo;trades;trades_dia;soma_r;pf;acerto;pf_media;pf_desvio;pf_min;pf_max;td_media;td_desvio;pf_inf";
+
+#[test]
+fn ruido_gera_linhas_e_resumo() {
+    let raiz = pasta("ruido");
+    let (csv, aval) = (raiz.join("aprender"), raiz.join("avaliar"));
+    gerar_csv(&csv, &Config::default(), 300);
+    gerar_csv(&aval, &Config::default(), 200);
+    let cen = cenarios(&raiz, &["a;1;2;0;0", "b;1;2;0.5;1"]);
+    let (out, trab) = (raiz.join("r.csv"), raiz.join("trab"));
+    let args = [
+        "ruido", "--csv", s(&csv), "--csv-aval", s(&aval), "--chave", K, "--epocas", "2", "--sementes", "3",
+        "--cenarios", s(&cen), "--min-visitas", "0,30", "--saida", s(&out), "--trabalho", s(&trab),
+    ];
+    let o = qlearn(&args);
+    ok(&o);
+    let l = ler_linhas(&out);
+    assert_eq!(l[0], CAB_RUIDO);
+    // 2 cenários × 2 min_visitas × 2 custos × (3 sementes + média + resumo)
+    assert_eq!(l.len() - 1, 2 * 2 * 2 * 5, "{}", l.join("\n"));
+    for x in &l[1..] {
+        assert_eq!(x.split(';').count(), 16, "{}", x);
+    }
+    let tab = |x: &str| x.split(';').nth(2).unwrap().to_string();
+    let n = |t: &str| l[1..].iter().filter(|x| tab(x) == t).count();
+    assert_eq!((n("s0"), n("s1"), n("s2"), n("media"), n("resumo")), (8, 8, 8, 8, 8));
+    // dois cenários com o mesmo (ksl, ktp) treinam uma vez só: uma pasta de tabela
+    assert!(trab.join("1_2").join("s2").is_dir());
+    assert_eq!(std::fs::read_dir(&trab).unwrap().count(), 1);
+    // o resumo confere com as linhas das sementes
+    let primeiro = l[1..].iter().find(|x| tab(x) == "resumo").unwrap();
+    let c: Vec<&str> = primeiro.split(';').collect();
+    let (cen0, mv, custo) = (c[0], c[1], c[3]);
+    let sem: Vec<Vec<&str>> = l[1..]
+        .iter()
+        .map(|x| x.split(';').collect::<Vec<_>>())
+        .filter(|f| f[0] == cen0 && f[1] == mv && f[3] == custo && f[2].starts_with('s'))
+        .collect();
+    assert_eq!(sem.len(), 3);
+    assert!(c[4..9].iter().all(|x| x.is_empty()), "colunas de trade vazias no resumo: {}", primeiro);
+    let td: Vec<f64> = sem.iter().map(|f| f[5].parse().unwrap()).collect();
+    let media_td = td.iter().sum::<f64>() / 3.0;
+    assert!((c[13].parse::<f64>().unwrap() - media_td).abs() < 1e-3, "{}", primeiro);
+    let var = td.iter().map(|x| (x - media_td).powi(2)).sum::<f64>() / 2.0;
+    assert!((c[14].parse::<f64>().unwrap() - var.sqrt()).abs() < 1e-3, "{}", primeiro);
+    // linhas de semente/média: estatísticas vazias
+    let uma = l[1..].iter().find(|x| tab(x) == "media").unwrap();
+    assert!(uma.split(';').skip(9).all(|x| x.is_empty()), "{}", uma);
+    // com min_visitas enorme não há entradas
+    let o2 = raiz.join("r2.csv");
+    let mut a2 = args.to_vec();
+    let i = a2.iter().position(|x| *x == "0,30").unwrap();
+    a2[i] = "1000000000";
+    let i = a2.iter().position(|x| *x == s(&out)).unwrap();
+    a2[i] = s(&o2);
+    let i = a2.iter().position(|x| *x == s(&trab)).unwrap();
+    let t2 = raiz.join("trab2");
+    a2[i] = s(&t2);
+    ok(&qlearn(&a2));
+    for x in &ler_linhas(&o2)[1..] {
+        let f: Vec<&str> = x.split(';').collect();
+        if f[2] != "resumo" {
+            assert_eq!(f[4], "0", "{}", x);
+        }
+    }
+    // --trabalho com tabela existente: recusa
+    let o = qlearn(&args);
+    assert_eq!(o.status.code(), Some(1), "{}", erro(&o));
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn min_visitas_na_avaliacao_reduz_trades() {
+    let raiz = pasta("minv");
+    let csv = raiz.join("csv");
+    gerar_csv(&csv, &Config::default(), 300);
+    let dados = raiz.join("D");
+    ok(&treinar(&dados, &csv, 3));
+    let trades = |extra: &[&str]| -> u32 {
+        let mut a = vec!["avaliar", "--dados", s(&dados), "--csv", s(&csv), "--chave", K];
+        a.extend(extra);
+        let o = qlearn(&a);
+        ok(&o);
+        let t = saida(&o);
+        t.split("trades ").nth(1).unwrap().split(',').next().unwrap().parse().unwrap()
+    };
+    let livre = trades(&[]);
+    assert!(livre > 0, "o teste precisa de entradas sem o filtro");
+    assert_eq!(trades(&["--min-visitas", "0"]), livre);
+    assert_eq!(trades(&["--min-visitas", "1000000000"]), 0);
+    // o arquivo não muda e o treino ignora a opção
+    let antes = std::fs::read(bin(&dados)).unwrap();
+    trades(&["--min-visitas", "5"]);
+    assert_eq!(std::fs::read(bin(&dados)).unwrap(), antes);
+    let (a, b) = (raiz.join("A"), raiz.join("B"));
+    ok(&treinar(&a, &csv, 2));
+    ok(&qlearn(&["treinar", "--dados", s(&b), "--csv", s(&csv), "--chave", K, "--epocas", "2", "--min-visitas", "50"]));
+    assert_eq!(std::fs::read(bin(&a)).unwrap(), std::fs::read(bin(&b)).unwrap());
+    let _ = std::fs::remove_dir_all(&raiz);
+}

@@ -2,13 +2,14 @@
 //! Códigos de saída: 0 ok; 1 uso errado ou erro de E/S/formato; 2 hash de configuração diferente.
 
 use qlearn_cerebro::agente::{abrir, Ambiente, ErroAgente};
-use qlearn_cerebro::arquivo::{caminho_fonte, chave_valida, ler, ErroArq};
+use qlearn_cerebro::arquivo::{caminho_fonte, chave_valida, gravar_atomico, ler, serializar, ErroArq};
 use qlearn_cerebro::fonte::{EstadoFonte, Fonte};
 use qlearn_cerebro::pacote::{desempacotar, empacotar, ler_pacote};
 use qlearn_cerebro::regime::NOMES_REGIME;
 use qlearn_cerebro::config::Config;
 use qlearn_cerebro::sim::{carregar, carregar_varias, metricas, rodar_epoca, rodar_epoca_ponderada, Dados, Metricas, ResumoEpoca};
-use qlearn_cerebro::tabela::{combinar, ACOES, ESTADOS, LADOS};
+use qlearn_cerebro::politica::Rng;
+use qlearn_cerebro::tabela::{combinar, media_ponderada, ACOES, ESTADOS, LADOS};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -16,15 +17,22 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 const USO: &str = "uso:
-  qlearn treinar --dados <pasta> --csv <pasta> --chave <k> --epocas <N> [--sem-spread] [--log-decisoes <arq>]
-  qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--sem-spread] [--log-decisoes <arq>]
+  qlearn treinar --dados <pasta> --csv <pasta> --chave <k> --epocas <N> [--sementes <K>] [--substituir]
+                 [--sem-spread] [--log-decisoes <arq>]
+                 (--sementes K>1: treina K tabelas e grava a media; recusa se ja existe o arquivo, salvo --substituir)
+  qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--min-visitas <X>] [--sem-spread]
+                 [--log-decisoes <arq>]
   qlearn varrer --csv <pasta> [--csv-aval <pasta>] --chave <k> --epocas <N> --ksl <lista> --ktp <lista>
-                --limiares <lista> --tetos <lista> [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
+                --limiares <lista> --tetos <lista> [--sementes <K>] [--min-visitas <X>] [--sem-spread]
+                --saida <arq.csv> [--trabalho <pasta> [--continuar]]
                 (varrer --continuar SOMA epocas as tabelas existentes)
   qlearn mensal --csv <pasta>[,<pasta>...] --chave <k> --inicio AAAA-MM --fim AAAA-MM --janelas <lista|peso|fixa>
                 --epocas <N> --cenarios <arq> [--meia-vida <meses>] [--fixa-ate AAAA-MM] [--epocas-fixa <N>]
-                [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
+                [--sementes <K>] [--min-visitas <X>] [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
                 (mensal --continuar REAPROVEITA as tabelas completas, sem treinar; as incompletas treinam de novo)
+  qlearn ruido --csv <pasta>[,<pasta>...] --csv-aval <pasta>[,<pasta>...] --chave <k> --epocas <N> --sementes <K>
+               --cenarios <arq> [--min-visitas <lista>] [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
+               (mede quanto o resultado varia de uma semente para outra)
   qlearn inspecionar --dados <pasta> --chave <k> [--pacote <arq>] [--peso-demo 3] --saida <csv>
   qlearn empacotar --dados <pasta> --chave <k> --destino <pasta>
   qlearn desempacotar --pacote <arq> --dados <pasta> [--substituir]";
@@ -181,7 +189,11 @@ fn conferir_hash(c_bt: &Path, h: u64) -> R<()> {
 }
 
 fn treinar(args: &[String]) -> R<()> {
-    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--epocas", "--log-decisoes"], &["--sem-spread"])?;
+    let a = Args::ler(
+        args,
+        &["--dados", "--csv", "--chave", "--epocas", "--log-decisoes", "--sementes", "--min-visitas"],
+        &["--sem-spread", "--substituir"],
+    )?;
     let dados = PathBuf::from(a.obr("--dados")?);
     let csv = PathBuf::from(a.obr("--csv")?);
     let chave = a.chave()?;
@@ -190,12 +202,22 @@ fn treinar(args: &[String]) -> R<()> {
         Ok(n) if n >= 1 => n,
         _ => return Err(uso(format!("valor invalido para --epocas: {}", ep))),
     };
+    let sementes = ler_sementes(&a)?;
+    // --min-visitas vale so na avaliacao: o treino sempre usa 0 (a regra mudaria o que a tabela aprende)
+    let min_visitas = ler_min_visitas(&a)?;
     let mut d = carregar(&csv, chave).map_err(falha)?;
     if a.flag("--sem-spread") {
         d.zerar_spread();
     }
+    if min_visitas.is_some_and(|x| x != 0.0) {
+        eprintln!("aviso: --min-visitas nao muda o treino (so a avaliacao); treinando com 0");
+    }
+    d.config.min_visitas = 0.0;
 
     let c_bt = caminho_fonte(&dados, chave, Fonte::Backtest);
+    if sementes > 1 {
+        return treinar_varias(&a, &dados, chave, epocas, sementes, &mut d);
+    }
     conferir_hash(&c_bt, d.config.hash())?;
 
     let mut ag = abrir(&dados, &dados, chave, Ambiente::Treino, d.config).map_err(falha_agente)?;
@@ -213,8 +235,62 @@ fn treinar(args: &[String]) -> R<()> {
     ag.fechar().map_err(falha_arq)
 }
 
+/// `treinar --sementes K` (K > 1): treina K tabelas numa pasta temporaria e grava so a media em `--dados`.
+fn treinar_varias(a: &Args, dados: &Path, chave: &str, epocas: u32, sementes: u32, d: &mut Dados) -> R<()> {
+    if a.opc("--log-decisoes").is_some() {
+        return Err(uso("--log-decisoes nao vale com --sementes maior que 1"));
+    }
+    let c_bt = caminho_fonte(dados, chave, Fonte::Backtest);
+    if c_bt.exists() {
+        if !a.flag("--substituir") {
+            return Err(falha(format!(
+                "{} ja existe: treinar varias sementes cria uma tabela nova; use --substituir (o antigo vira .bak) ou outra pasta --dados",
+                c_bt.display()
+            )));
+        }
+    }
+    let ns = SystemTime::now().duration_since(UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
+    let temp = std::env::temp_dir().join(format!("qlearn_treinar_{}_{}", std::process::id(), ns));
+    let c = d.config;
+    let r = treinar_tabela(&temp, chave, c, d, epocas, None, sementes).and_then(|_| {
+        let bytes = std::fs::read(caminho_fonte(&temp, chave, Fonte::Backtest))
+            .map_err(|e| falha(format!("nao foi possivel ler a tabela media: {}", e)))?;
+        if c_bt.exists() {
+            let bak = c_bt.with_extension("bak");
+            let _ = std::fs::remove_file(&bak);
+            std::fs::rename(&c_bt, &bak).map_err(|e| falha(format!("nao foi possivel mover {} para .bak: {}", c_bt.display(), e)))?;
+            eprintln!("{} anterior guardado em {}", c_bt.display(), bak.display());
+        }
+        gravar_atomico(&c_bt, &bytes).map_err(falha_arq)
+    });
+    let _ = std::fs::remove_dir_all(&temp);
+    r?;
+    println!("tabela media de {} sementes gravada em {}", sementes, c_bt.display());
+    Ok(())
+}
+
+/// `--sementes K` (padrao 1).
+fn ler_sementes(a: &Args) -> R<u32> {
+    match a.opc("--sementes") {
+        None => Ok(1),
+        Some(v) => match v.parse::<u32>() {
+            Ok(n) if n >= 1 => Ok(n),
+            _ => Err(uso(format!("valor invalido para --sementes: {}", v))),
+        },
+    }
+}
+
+/// `--min-visitas X` (>= 0); `None` se nao foi dado.
+fn ler_min_visitas(a: &Args) -> R<Option<f64>> {
+    let x = a.numero("--min-visitas")?;
+    if x.is_some_and(|x| x < 0.0) {
+        return Err(uso("--min-visitas precisa ser >= 0"));
+    }
+    Ok(x)
+}
+
 fn avaliar(args: &[String]) -> R<()> {
-    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--eps", "--log-decisoes"], &["--sem-spread"])?;
+    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--eps", "--log-decisoes", "--min-visitas"], &["--sem-spread"])?;
     let dados = PathBuf::from(a.obr("--dados")?);
     let csv = PathBuf::from(a.obr("--csv")?);
     let chave = a.chave()?;
@@ -228,6 +304,9 @@ fn avaliar(args: &[String]) -> R<()> {
     }
     let mut c = d.config;
     c.eps_forcado = eps.unwrap_or(-1.0);
+    if let Some(x) = ler_min_visitas(&a)? {
+        c.min_visitas = x;
+    }
     let mut ag = abrir(&dados, &dados, chave, Ambiente::Avaliar, c).map_err(falha_agente)?;
     let mut log = abrir_log(a.opc("--log-decisoes"))?;
     let r = rodar_epoca(&mut ag, &d, log.as_mut().map(|w| w as &mut dyn Write)).map_err(erro_log)?;
@@ -273,7 +352,45 @@ fn avaliar_cenario(pasta: &Path, chave: &str, d: &Dados) -> R<ResumoEpoca> {
 
 /// Treina (tabela nova, ou somando à que já está em `pasta`) `epocas` épocas de `d` com a config `c`
 /// e deixa o arquivo fechado. `peso`: peso de aprendizado por tempo da barra (`None` = 1 em tudo).
+/// `sementes` = 1: o treino de sempre, direto em `pasta`. `sementes` = K > 1: treina K tabelas, cada uma do
+/// zero em `pasta/s<i>` com `semente = c.semente + i`, e grava em `pasta` a media ponderada pelas visitas
+/// (as subpastas ficam).
 fn treinar_tabela(
+    pasta: &Path,
+    chave: &str,
+    c: Config,
+    d: &mut Dados,
+    epocas: u32,
+    peso: Option<&dyn Fn(i64) -> f64>,
+    sementes: u32,
+) -> R<()> {
+    if sementes <= 1 {
+        return treinar_uma(pasta, chave, c, d, epocas, peso);
+    }
+    for i in 0..sementes {
+        let mut ci = c;
+        ci.semente = c.semente + i as f64;
+        treinar_uma(&pasta.join(format!("s{}", i)), chave, ci, d, epocas, peso)?;
+    }
+    let estados: Vec<EstadoFonte> = (0..sementes)
+        .map(|i| {
+            let p = caminho_fonte(&pasta.join(format!("s{}", i)), chave, Fonte::Backtest);
+            ler(&p).map_err(|e| {
+                let f = falha_arq(e);
+                Falha { codigo: f.codigo, msg: format!("{}: {}", p.display(), f.msg) }
+            })
+        })
+        .collect::<R<_>>()?;
+    let refs: Vec<_> = estados.iter().map(|e| &e.tabela).collect();
+    let mut m = EstadoFonte::novo(Fonte::Backtest, c.hash(), chave, c.semente as u64);
+    m.tabela = media_ponderada(&refs);
+    m.episodios_offline = estados.iter().map(|e| e.episodios_offline).sum();
+    m.rng = Rng(c.semente as u64);
+    d.config = c;
+    gravar_atomico(&caminho_fonte(pasta, chave, Fonte::Backtest), &serializar(&m)).map_err(falha_arq)
+}
+
+fn treinar_uma(
     pasta: &Path,
     chave: &str,
     c: Config,
@@ -303,9 +420,11 @@ fn treinar_tabela(
 fn varrer(args: &[String]) -> R<()> {
     let a = Args::ler(
         args,
-        &["--csv", "--csv-aval", "--chave", "--epocas", "--ksl", "--ktp", "--limiares", "--tetos", "--saida", "--trabalho"],
+        &["--csv", "--csv-aval", "--chave", "--epocas", "--ksl", "--ktp", "--limiares", "--tetos", "--saida", "--trabalho", "--sementes", "--min-visitas"],
         &["--sem-spread", "--continuar"],
     )?;
+    let sementes = ler_sementes(&a)?;
+    let min_visitas = ler_min_visitas(&a)?;
     let csv = PathBuf::from(a.obr("--csv")?);
     let chave = a.chave()?;
     let ep = a.obr("--epocas")?;
@@ -359,7 +478,11 @@ fn varrer(args: &[String]) -> R<()> {
             (std::env::temp_dir().join(format!("qlearn_varrer_{}_{}", std::process::id(), ns)), true)
         }
     };
-    let r = varrer_tudo(&trabalho, chave, epocas, &ksls, &ktps, &limiares, &tetos, sem, continuar, &mut apr, &mut aval, base, &saida);
+    let min_visitas = min_visitas.unwrap_or(base.min_visitas);
+    let r = varrer_tudo(
+        &trabalho, chave, epocas, &ksls, &ktps, &limiares, &tetos, sem, continuar, &mut apr, &mut aval, base, &saida,
+        sementes, min_visitas,
+    );
     if apagar {
         let _ = std::fs::remove_dir_all(&trabalho);
     }
@@ -381,6 +504,8 @@ fn varrer_tudo(
     aval: &mut Option<(Dados, Dados)>,
     base: qlearn_cerebro::config::Config,
     saida: &Path,
+    sementes: u32,
+    min_visitas: f64,
 ) -> R<()> {
     if !continuar {
         for &ksl in ksls {
@@ -410,15 +535,17 @@ fn varrer_tudo(
             c.pausa_aprender = 0.0;
             c.limiar_entrada = 0.0;
             c.max_trades_dia = 0.0;
+            c.min_visitas = 0.0; // so a avaliacao usa o minimo de visitas
             let pasta = trabalho.join(format!("{}_{}", ksl, ktp));
-            eprintln!("[{}/{}] ksl {} ktp {}: treinando {} epocas", n, total, ksl, ktp, epocas);
-            treinar_tabela(&pasta, chave, c, apr, epocas, None)?;
+            eprintln!("[{}/{}] ksl {} ktp {}: treinando {} epocas ({} sementes)", n, total, ksl, ktp, epocas, sementes);
+            treinar_tabela(&pasta, chave, c, apr, epocas, None, sementes)?;
 
             for &limiar in limiares {
                 for &teto in tetos {
                     let mut cc = c;
                     cc.limiar_entrada = limiar;
                     cc.max_trades_dia = teto;
+                    cc.min_visitas = min_visitas;
                     let mut periodos: Vec<(&str, &str, &mut Dados)> =
                         vec![("aprendizado", if sem { "sem" } else { "com" }, &mut *apr)];
                     if let Some((sem_c, com)) = aval.as_mut() {
@@ -669,7 +796,7 @@ fn mensal(args: &[String]) -> R<()> {
         args,
         &[
             "--csv", "--chave", "--inicio", "--fim", "--janelas", "--epocas", "--cenarios", "--meia-vida", "--fixa-ate",
-            "--epocas-fixa", "--saida", "--trabalho",
+            "--epocas-fixa", "--saida", "--trabalho", "--sementes", "--min-visitas",
         ],
         &["--sem-spread", "--continuar"],
     )?;
@@ -685,6 +812,8 @@ fn mensal(args: &[String]) -> R<()> {
         }
     };
     let epocas = inteiro("--epocas", None)?;
+    let sementes = ler_sementes(&a)?;
+    let min_visitas = ler_min_visitas(&a)?;
     let epocas_fixa = inteiro("--epocas-fixa", Some(50))?;
     let inicio = ler_mes(a.obr("--inicio")?, "--inicio")?;
     let fim = ler_mes(a.obr("--fim")?, "--fim")?;
@@ -719,7 +848,8 @@ fn mensal(args: &[String]) -> R<()> {
             (std::env::temp_dir().join(format!("qlearn_mensal_{}_{}", std::process::id(), ns)), true)
         }
     };
-    let cfg = ConfigMensal { chave, epocas, epocas_fixa, inicio, fim, fixa_ate, meia_vida, sem_treino, continuar };
+    let min_visitas = min_visitas.unwrap_or(base.min_visitas);
+    let cfg = ConfigMensal { chave, epocas, epocas_fixa, inicio, fim, fixa_ate, meia_vida, sem_treino, continuar, sementes, min_visitas };
     let r = mensal_tudo(&cfg, &janelas, &cenarios, &pares, &trabalho, dados, base, &saida);
     if apagar {
         let _ = std::fs::remove_dir_all(&trabalho);
@@ -737,6 +867,8 @@ struct ConfigMensal<'a> {
     meia_vida: f64,
     sem_treino: bool,
     continuar: bool,
+    sementes: u32,
+    min_visitas: f64,
 }
 
 fn treinar_ou_reaproveitar(
@@ -747,9 +879,25 @@ fn treinar_ou_reaproveitar(
     epocas: u32,
     peso: Option<&dyn Fn(i64) -> f64>,
 ) -> R<()> {
-    let bt = caminho_fonte(pasta, cfg.chave, Fonte::Backtest);
+    reaproveitar_ou_treinar(cfg.continuar, cfg.chave, cfg.sementes, pasta, c, d, epocas, peso)
+}
+
+/// Com `continuar` e a marca `completo`, reaproveita a tabela de `pasta`; senao treina do zero
+/// (apagando antes a tabela, a marca e as tabelas das sementes de uma tentativa interrompida).
+#[allow(clippy::too_many_arguments)]
+fn reaproveitar_ou_treinar(
+    continuar: bool,
+    chave: &str,
+    sementes: u32,
+    pasta: &Path,
+    c: Config,
+    d: &mut Dados,
+    epocas: u32,
+    peso: Option<&dyn Fn(i64) -> f64>,
+) -> R<()> {
+    let bt = caminho_fonte(pasta, chave, Fonte::Backtest);
     let marca = pasta.join(MARCA_COMPLETA);
-    if cfg.continuar && bt.exists() {
+    if continuar && bt.exists() {
         if marca.exists() {
             eprintln!("{}: tabela reaproveitada", pasta.display());
             return Ok(());
@@ -761,7 +909,13 @@ fn treinar_ou_reaproveitar(
     if marca.exists() {
         std::fs::remove_file(&marca).map_err(|e| falha(format!("nao foi possivel apagar {}: {}", marca.display(), e)))?;
     }
-    treinar_tabela(pasta, cfg.chave, c, d, epocas, peso)?;
+    for i in 0..sementes.max(1) {
+        let sub = caminho_fonte(&pasta.join(format!("s{}", i)), chave, Fonte::Backtest);
+        if sementes > 1 && sub.exists() {
+            std::fs::remove_file(&sub).map_err(|e| falha(format!("nao foi possivel apagar {}: {}", sub.display(), e)))?;
+        }
+    }
+    treinar_tabela(pasta, chave, c, d, epocas, peso, sementes)?;
     std::fs::write(&marca, format!("{} epocas\n", epocas)).map_err(|e| falha(format!("erro gravando {}: {}", marca.display(), e)))
 }
 
@@ -832,6 +986,7 @@ fn mensal_tudo(
         c.pausa_aprender = 0.0;
         c.limiar_entrada = 0.0;
         c.max_trades_dia = 0.0;
+        c.min_visitas = 0.0; // so a avaliacao usa o minimo de visitas
         c
     };
 
@@ -906,6 +1061,7 @@ fn mensal_tudo(
                 let mut cc = config_treino(c.ksl, c.ktp);
                 cc.limiar_entrada = c.limiar;
                 cc.max_trades_dia = c.teto;
+                cc.min_visitas = cfg.min_visitas;
                 for (k, (nome_custo, d)) in [("sem", &mut aval_sem), ("com", &mut aval_com)].into_iter().enumerate() {
                     d.config = cc;
                     let r = avaliar_cenario(&pasta, chave, d)?;
@@ -957,6 +1113,196 @@ fn mensal_tudo(
         eprintln!("aviso: nenhum mes foi avaliado (sem barras no periodo ou nas janelas): so o cabecalho foi gravado");
     }
     eprintln!("teste mes a mes concluido: {}", saida.display());
+    w.flush().map_err(erro_s)
+}
+
+// ---------------------------------------------------------------- ruido
+
+const CABECALHO_RUIDO: &str =
+    "cenario;min_visitas;tabela;custo;trades;trades_dia;soma_r;pf;acerto;pf_media;pf_desvio;pf_min;pf_max;td_media;td_desvio;pf_inf";
+
+/// Media, desvio-padrao amostral (0 com menos de 2 valores), minimo e maximo; `None` sem valores.
+fn estatisticas(v: &[f64]) -> Option<(f64, f64, f64, f64)> {
+    if v.is_empty() {
+        return None;
+    }
+    let n = v.len() as f64;
+    let media = v.iter().sum::<f64>() / n;
+    let desvio = if v.len() < 2 { 0.0 } else { (v.iter().map(|x| (x - media).powi(2)).sum::<f64>() / (n - 1.0)).sqrt() };
+    let min = v.iter().cloned().fold(f64::INFINITY, f64::min);
+    let max = v.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    Some((media, desvio, min, max))
+}
+
+fn pastas_csv(a: &Args, k: &str) -> R<Vec<PathBuf>> {
+    Ok(a.obr(k)?.split(',').map(|p| PathBuf::from(p.trim())).collect())
+}
+
+fn ruido(args: &[String]) -> R<()> {
+    let a = Args::ler(
+        args,
+        &["--csv", "--csv-aval", "--chave", "--epocas", "--sementes", "--cenarios", "--min-visitas", "--saida", "--trabalho"],
+        &["--sem-spread", "--continuar"],
+    )?;
+    let chave = a.chave()?;
+    let ep = a.obr("--epocas")?;
+    let epocas = match ep.parse::<u32>() {
+        Ok(n) if n >= 1 => n,
+        _ => return Err(uso(format!("valor invalido para --epocas: {}", ep))),
+    };
+    let sementes = ler_sementes(&a)?;
+    let mut minimos: Vec<f64> = Vec::new();
+    match a.opc("--min-visitas") {
+        None => minimos.push(0.0),
+        Some(v) => {
+            for x in v.split(',') {
+                match x.trim().parse::<f64>() {
+                    Ok(n) if n.is_finite() && n >= 0.0 => minimos.push(n),
+                    _ => return Err(uso(format!("valor invalido em --min-visitas: '{}'", x))),
+                }
+            }
+        }
+    }
+    let cenarios = ler_cenarios(a.obr("--cenarios")?)?;
+    let pares = pares_ksl_ktp(&cenarios);
+    let saida = PathBuf::from(a.obr("--saida")?);
+    let continuar = a.flag("--continuar");
+    let (pt, pa) = (pastas_csv(&a, "--csv")?, pastas_csv(&a, "--csv-aval")?);
+    let rt: Vec<&Path> = pt.iter().map(PathBuf::as_path).collect();
+    let ra: Vec<&Path> = pa.iter().map(PathBuf::as_path).collect();
+    let mut treino = carregar_varias(&rt, chave).map_err(falha)?;
+    if a.flag("--sem-spread") {
+        treino.zerar_spread();
+    }
+    let com = carregar_varias(&ra, chave).map_err(falha)?;
+    let mut sem = com.clone();
+    sem.zerar_spread();
+    if treino.barras.len() < 2 || com.barras.len() < 2 {
+        return Err(falha("os CSVs nao tem barras"));
+    }
+    let base = treino.config;
+    let (trabalho, apagar) = match a.opc("--trabalho") {
+        Some(t) => (PathBuf::from(t), false),
+        None => {
+            let ns = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+            (std::env::temp_dir().join(format!("qlearn_ruido_{}_{}", std::process::id(), ns)), true)
+        }
+    };
+    let r = ruido_tudo(
+        &trabalho, chave, epocas, sementes, &minimos, &cenarios, &pares, continuar, treino, sem, com, base, &saida,
+    );
+    if apagar {
+        let _ = std::fs::remove_dir_all(&trabalho);
+    }
+    r
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ruido_tudo(
+    trabalho: &Path,
+    chave: &str,
+    epocas: u32,
+    sementes: u32,
+    minimos: &[f64],
+    cenarios: &[Cenario],
+    pares: &[(f64, f64)],
+    continuar: bool,
+    mut treino: Dados,
+    mut aval_sem: Dados,
+    mut aval_com: Dados,
+    base: Config,
+    saida: &Path,
+) -> R<()> {
+    let pasta_par = |ksl: f64, ktp: f64| trabalho.join(format!("{}_{}", ksl, ktp));
+    if !continuar {
+        for &(ksl, ktp) in pares {
+            let bt = caminho_fonte(&pasta_par(ksl, ktp), chave, Fonte::Backtest);
+            if bt.exists() {
+                return Err(falha(format!(
+                    "{} ja existe: o treino seria somado ao antigo; use outra --trabalho ou --continuar",
+                    bt.display()
+                )));
+            }
+        }
+    }
+    let config_treino = |ksl: f64, ktp: f64| {
+        let mut c = base;
+        c.k_sl = ksl;
+        c.k_tp = ktp;
+        c.pausa_ativa = 0.0;
+        c.pausa_aprender = 0.0;
+        c.limiar_entrada = 0.0;
+        c.max_trades_dia = 0.0;
+        c.min_visitas = 0.0; // o treino nao muda com o minimo de visitas: treina uma vez so
+        c
+    };
+    let erro_s = |e: std::io::Error| falha(format!("erro gravando {}: {}", saida.display(), e));
+    let mut w = BufWriter::new(File::create(saida).map_err(erro_s)?);
+    writeln!(w, "{}", CABECALHO_RUIDO).map_err(erro_s)?;
+    let vazias = ";;;;;"; // trades, trades_dia, soma_r, pf, acerto
+    for &(ksl, ktp) in pares {
+        let t = Instant::now();
+        let pasta = pasta_par(ksl, ktp);
+        reaproveitar_ou_treinar(continuar, chave, sementes, &pasta, config_treino(ksl, ktp), &mut treino, epocas, None)?;
+        eprintln!("ksl {} ktp {}: {} sementes treinadas em {:.1}s ({} epocas)", ksl, ktp, sementes, t.elapsed().as_secs_f64(), epocas);
+        // K = 1: a tabela unica esta na propria pasta
+        let tabelas: Vec<(String, PathBuf)> = if sementes > 1 {
+            (0..sementes).map(|i| (format!("s{}", i), pasta.join(format!("s{}", i)))).collect()
+        } else {
+            vec![("s0".to_string(), pasta.clone())]
+        };
+        for c in cenarios.iter().filter(|c| c.ksl == ksl && c.ktp == ktp) {
+            for &minv in minimos {
+                let mut cc = config_treino(ksl, ktp);
+                cc.limiar_entrada = c.limiar;
+                cc.max_trades_dia = c.teto;
+                cc.min_visitas = minv;
+                for (nome_custo, d) in [("sem", &mut aval_sem), ("com", &mut aval_com)] {
+                    d.config = cc;
+                    let mut pfs: Vec<f64> = Vec::new();
+                    let mut tds: Vec<f64> = Vec::new();
+                    let mut pf_inf = 0u32;
+                    let linha = |rotulo: &str, met: &Metricas| {
+                        format!(
+                            "{};{};{};{};{};{};{};{};{};;;;;;;",
+                            c.nome,
+                            minv,
+                            rotulo,
+                            nome_custo,
+                            met.trades,
+                            num4(met.trades_por_dia),
+                            num4(met.soma_r),
+                            num4(met.pf),
+                            num4(met.acerto)
+                        )
+                    };
+                    for (rotulo, p) in &tabelas {
+                        let r = avaliar_cenario(p, chave, d)?;
+                        let met = metricas(&r, d);
+                        if met.pf.is_finite() {
+                            pfs.push(met.pf);
+                        } else {
+                            pf_inf += 1;
+                        }
+                        tds.push(met.trades_por_dia);
+                        writeln!(w, "{}", linha(rotulo, &met)).map_err(erro_s)?;
+                    }
+                    let r = avaliar_cenario(&pasta, chave, d)?;
+                    writeln!(w, "{}", linha("media", &metricas(&r, d))).map_err(erro_s)?;
+                    let st = |v: &[f64]| match estatisticas(v) {
+                        Some((m, dv, mn, mx)) => (num4(m), num4(dv), num4(mn), num4(mx)),
+                        None => Default::default(),
+                    };
+                    let (pm, pd, pmin, pmax) = st(&pfs);
+                    let (tm, td, _, _) = st(&tds);
+                    writeln!(w, "{};{};resumo;{}{};{};{};{};{};{};{};{}", c.nome, minv, nome_custo, vazias, pm, pd, pmin, pmax, tm, td, pf_inf)
+                        .map_err(erro_s)?;
+                }
+            }
+        }
+        w.flush().map_err(erro_s)?;
+    }
+    eprintln!("medicao de ruido concluida: {}", saida.display());
     w.flush().map_err(erro_s)
 }
 
@@ -1144,6 +1490,7 @@ fn executar(args: Vec<String>) -> R<()> {
         Some("avaliar") => avaliar(resto),
         Some("varrer") => varrer(resto),
         Some("mensal") => mensal(resto),
+        Some("ruido") => ruido(resto),
         Some("inspecionar") => inspecionar(resto),
         Some("empacotar") => cmd_empacotar(resto),
         Some("desempacotar") => cmd_desempacotar(resto),
