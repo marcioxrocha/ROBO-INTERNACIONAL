@@ -32,8 +32,8 @@ repetido para 24 meses (jan/2025 a dez/2026; dezembro de 2026 vai só até o dia
   Só isso mudou o mesmo cenário de 1,34 para 0,31 trade/dia e de PF 0,92 para 1,07; em outro cenário,
   de 0,02 para 0,54 trade/dia e de PF 0,52 para 1,25. Qualquer vantagem de janela menor que isso pode ser sorte.
 - **Com custo, tudo perde, em todas as janelas.** PF com custo entre 0,33 e 0,74 (sem contar as linhas com poucos trades); nenhuma combinação
-  chegou perto de 1. As janelas curtas perdem **mais** com custo que a fixa (média dos 5 cenários: 0,47–0,53
-  contra 0,52–0,63), em parte porque operam mais vezes.
+  chegou perto de 1. As janelas novas perdem igual ou mais com custo que a fixa (média dos 5 cenários:
+  0,47 a 0,53 nas janelas, contra 0,52 e 0,63 nas duas versões da fixa), em parte porque operam mais vezes.
 - **O número de trades por dia não fica onde foi pedido.** Os limiares foram ajustados numa tabela de 4 anos
   e 50 passadas; numa tabela de poucos meses e 20 passadas o mesmo limiar entra muito mais (ou muito menos)
   vezes: o cenário de 2–3 trades/dia virou 6 a 8 por dia, e o de 0,5–1 virou 1,6 a 1,9.
@@ -76,7 +76,8 @@ contra a fixa deste teste e 13 de 24 contra a fixa da varredura; peso por idade 
 
 ## 3. Mês a mês: janela de 6 meses contra a fixa (cenário f03_05)
 
-A janela de 6 meses foi a de melhor média entre os 5 cenários, e o f03_05 o seu melhor cenário. "Sem perdas"
+A janela de 6 meses foi, entre as janelas novas, a de melhor média nos 5 cenários (PF 1,00 sem custo; ainda
+abaixo da fixa igual à varredura, 1,05), e o f03_05 o seu melhor cenário. "Sem perdas"
 = mês só com ganhos; PF 0,00 = mês só com perdas.
 
 | Mês | 6 meses: PF sem custo | trades | R | PF com custo | Fixa (deste teste): PF sem custo | trades | R | Fixa (varredura): PF sem custo | trades | R |
@@ -161,8 +162,8 @@ O teste não mostrou que dar mais peso ao recente melhore o robô: no mesmo cen�
 PF sem custo) é muito menor que a diferença que **uma única barra a mais** no treino provoca na
 própria tabela fixa (até 0,73 de PF e de 0,02 para 0,54 trade/dia). Por isso não dá para apontar "a melhor
 janela": a escolha seria decidida pelo acaso do treino, não pela janela. O custo continua sendo o problema
-maior: ele tira de 0,4 a 0,6 de PF em todas as janelas, e as janelas curtas, que operam mais, perdem ainda
-mais com spread. Para a etapa 2 isso quer dizer que o robô primeiro precisa de uma tabela **estável** (que
+maior: ele tira de 0,4 a 0,6 de PF em todas as janelas, e as janelas novas, que operam mais, perdem igual
+ou mais com spread que a fixa. Para a etapa 2 isso quer dizer que o robô primeiro precisa de uma tabela **estável** (que
 não mude de comportamento com um detalhe dos dados) e de trades que paguem o spread; só depois faz sentido
 voltar a testar o peso do recente. **Não recomendo conta real.**
 
