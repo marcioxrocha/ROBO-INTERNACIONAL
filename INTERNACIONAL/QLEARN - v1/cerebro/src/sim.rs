@@ -417,8 +417,11 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, log_decisoes: Option<&mut dyn Wri
     rodar_epoca_ponderada(ag, d, &|_| 1.0, log_decisoes)
 }
 
-/// Como `rodar_epoca`, mas antes de cada decisão pede `peso(tempo da barra de decisão)` e o passa ao
-/// agente (`definir_peso_aprendizado`): a atualização do Q desse passo usa `alfa * peso`.
+/// Como `rodar_epoca`, mas antes de cada `decidir` pede `peso(tempo da barra em que se decide)` e o
+/// passa ao agente (`definir_peso_aprendizado`). Esse `decidir` credita o passo ANTERIOR (decidido na
+/// barra anterior): o peso vale, portanto, no momento do crédito, pelo tempo da barra que credita, e
+/// a atualização do Q usa `alfa * peso`. O passo final (crédito do último passo) usa o tempo da
+/// última barra. Ao terminar o peso do agente volta a 1.
 pub fn rodar_epoca_ponderada(
     ag: &mut Agente,
     d: &Dados,
@@ -521,6 +524,8 @@ pub fn rodar_epoca_ponderada(
     ag.definir_peso_aprendizado(peso(ult.tempo));
     let _ = ag.decidir(&obs_ult, SEM_POSICAO);
     ag.fim_de_episodio();
+    // nenhum peso velho vaza para um `decidir` direto depois
+    ag.definir_peso_aprendizado(1.0);
     match erro_log {
         Some(e) => Err(e),
         None => Ok(res),
@@ -1283,19 +1288,53 @@ mod testes {
 
     #[test]
     fn peso_um_igual_ao_treino_atual() {
+        // Q à mão: o passo COMPRAR em lado 0 perde 1R; crédito no passo final com max_prox = 10
         let dd = tres_barras();
-        let d1 = pasta("peso_um_a");
-        let d2 = pasta("peso_um_b");
-        let mut a1 = agente(&d1, &[(0, COMPRAR), (1, MANTER)]);
-        let mut a2 = agente(&d2, &[(0, COMPRAR), (1, MANTER)]);
-        let r1 = rodar_epoca(&mut a1, &dd, None).unwrap();
-        let r2 = rodar_epoca_ponderada(&mut a2, &dd, &|_| 1.0, None).unwrap();
-        assert_eq!(r1, r2);
-        assert_eq!(salvo(&mut a1, &d1).tabela, salvo(&mut a2, &d2).tabela);
-        drop(a1);
-        drop(a2);
-        let _ = std::fs::remove_dir_all(&d1);
-        let _ = std::fs::remove_dir_all(&d2);
+        let c = cfg();
+        let s0 = estado(&dd.barras[0].obs(), &dd.config) as usize;
+        let esperado = 10.0 + c.alfa * (-c.peso_perda + c.gama * 10.0 - 10.0);
+        for (nome, ponderada) in [("peso_um_a", false), ("peso_um_b", true)] {
+            let d = pasta(nome);
+            let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+            if ponderada {
+                rodar_epoca_ponderada(&mut ag, &dd, &|_| 1.0, None).unwrap();
+            } else {
+                rodar_epoca(&mut ag, &dd, None).unwrap();
+            }
+            let q = salvo(&mut ag, &d).tabela.q[0][s0][COMPRAR as usize];
+            assert!((q - esperado).abs() < 1e-12, "{}: q {} esperado {}", nome, q, esperado);
+            drop(ag);
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
+    #[test]
+    fn peso_usa_tempo_da_barra_de_credito() {
+        // barras em 0, 900 e 1800: a compra é decidida em 900 e creditada na decisão de 1800
+        let dd = dados(
+            vec![
+                b(0, 100.0, 100.0, 100.0, 100.0, 2.0),
+                b(900, 100.0, 103.0, 99.0, 100.0, 2.0),
+                b(1800, 100.0, 100.0, 100.0, 100.0, 2.0),
+            ],
+            vec![m(900, 100.0, 103.0, 99.0, 100.0, 2.0)],
+        );
+        let s0 = estado(&dd.barras[0].obs(), &dd.config) as usize;
+        let q_com = |nome: &str, peso: &dyn Fn(i64) -> f64| {
+            let d = pasta(nome);
+            let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+            rodar_epoca_ponderada(&mut ag, &dd, peso, None).unwrap();
+            let q = salvo(&mut ag, &d).tabela.q[0][s0][COMPRAR as usize];
+            drop(ag);
+            let _ = std::fs::remove_dir_all(&d);
+            q
+        };
+        // 1 antes de 1000 e 0,5 depois: todo crédito acontece em t >= 1800
+        let q_tempo = q_com("peso_tempo", &|t| if t < 1000 { 1.0 } else { 0.5 });
+        let q_meio = q_com("peso_tempo_meio", &|_| 0.5);
+        let q_um = q_com("peso_tempo_um", &|_| 1.0);
+        assert_eq!(q_tempo, q_meio);
+        assert_ne!(q_tempo, q_um);
     }
 
     #[test]

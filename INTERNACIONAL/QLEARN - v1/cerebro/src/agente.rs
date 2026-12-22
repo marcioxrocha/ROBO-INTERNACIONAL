@@ -287,7 +287,7 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
 }
 
 impl Agente {
-    /// Peso `w` da atualização do Q feita na próxima `decidir` (e nas seguintes, até nova chamada):
+    /// Peso `w` da atualização do Q (crédito do passo anterior) feita na próxima `decidir`, e nas seguintes até nova chamada:
     /// alfa efetivo = `alfa * w`. `w` não finito ou fora de (0, 1] vale 1. Só afeta quem aprende.
     pub fn definir_peso_aprendizado(&mut self, w: f64) {
         self.peso_aprendizado = if w.is_finite() && w > 0.0 && w <= 1.0 { w } else { 1.0 };
