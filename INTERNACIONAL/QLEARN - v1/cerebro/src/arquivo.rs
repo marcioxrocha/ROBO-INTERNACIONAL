@@ -245,6 +245,14 @@ pub fn travar(caminho_bin: &Path) -> Result<Trava, ErroArq> {
     }
 }
 
+/// Chave segura para nome de arquivo: nao vazia, ate 200 bytes, so [A-Za-z0-9_.-], sem "..".
+pub fn chave_valida(chave: &str) -> bool {
+    !chave.is_empty()
+        && chave.len() <= 200
+        && !chave.contains("..")
+        && chave.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')
+}
+
 pub fn caminho_fonte(pasta: &Path, chave: &str, f: Fonte) -> PathBuf {
     pasta.join(format!("{}_{}.bin", chave, f.sufixo()))
 }

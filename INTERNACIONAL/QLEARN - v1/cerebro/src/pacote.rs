@@ -1,6 +1,6 @@
 //! Pacote `.qpack`: backtest + demo num arquivo so, com checksum, para levar o aprendizado a outra maquina.
 
-use crate::arquivo::{caminho_fonte, com_sufixo, desserializar, gravar_atomico, io, ler, serializar, travar, trunc, ErroArq, Leitor};
+use crate::arquivo::{caminho_fonte, chave_valida, com_sufixo, desserializar, gravar_atomico, io, ler, serializar, travar, trunc, ErroArq, Leitor};
 use crate::config::fnv1a64;
 use crate::fonte::{EstadoFonte, Fonte};
 use std::path::{Path, PathBuf};
@@ -23,6 +23,9 @@ pub fn caminho_pacote(pasta: &Path, chave: &str) -> PathBuf {
 }
 
 pub fn empacotar(pasta_dados: &Path, chave: &str, destino: &Path, agora: i64) -> Result<PathBuf, ErroArq> {
+    if !chave_valida(chave) {
+        return Err(ErroArq::Io(format!("chave invalida: {}", chave)));
+    }
     let c_bt = caminho_fonte(pasta_dados, chave, Fonte::Backtest);
     let c_dm = caminho_fonte(pasta_dados, chave, Fonte::Demo);
     if !c_bt.exists() {
@@ -90,6 +93,9 @@ pub fn ler_pacote(caminho: &Path) -> Result<PacoteLido, ErroArq> {
     let tam = r.u16()? as usize;
     let chave = String::from_utf8(r.pegar(tam)?.to_vec())
         .map_err(|_| ErroArq::Conteudo("chave nao e UTF-8".to_string()))?;
+    if !chave_valida(&chave) {
+        return Err(ErroArq::Conteudo("chave invalida no pacote".to_string()));
+    }
     let len_bt = r.u32()? as usize;
     let backtest = desserializar(r.pegar(len_bt)?)?;
     let demo = match r.u8()? {
@@ -111,6 +117,8 @@ pub fn ler_pacote(caminho: &Path) -> Result<PacoteLido, ErroArq> {
     Ok(PacoteLido { hash, geracao, criado_em, chave, backtest, demo })
 }
 
+/// Sem rollback: se uma gravacao falhar depois dos renomes, os dados anteriores
+/// ficam nos arquivos `.bak` (backtest e demo).
 pub fn desempacotar(pacote: &Path, pasta_dados: &Path, substituir: bool) -> Result<(), ErroArq> {
     let p = ler_pacote(pacote)?;
     std::fs::create_dir_all(pasta_dados).map_err(io)?;
@@ -351,5 +359,48 @@ mod testes {
         drop(_t);
         let _ = std::fs::remove_dir_all(&o);
         let _ = std::fs::remove_dir_all(&dest);
+    }
+
+    #[test]
+    fn chave_valida_regras() {
+        assert!(crate::arquivo::chave_valida("BTCUSD_M15_20261222"));
+        for k in ["", "..\\x", "a/b", "a\\b", "C:x", "a..b"] {
+            assert!(!crate::arquivo::chave_valida(k), "{}", k);
+        }
+        assert!(!crate::arquivo::chave_valida(&"a".repeat(201)));
+        assert!(crate::arquivo::chave_valida(&"a".repeat(200)));
+    }
+
+    #[test]
+    fn ler_pacote_recusa_chave_maliciosa() {
+        let d = pasta("maliciosa");
+        let bt = estado(Fonte::Backtest, 9, 0, 1.0);
+        let mut b: Vec<u8> = Vec::new();
+        b.extend_from_slice(b"QLP1");
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&9u64.to_le_bytes());
+        b.extend_from_slice(&1u64.to_le_bytes());
+        b.extend_from_slice(&0i64.to_le_bytes());
+        let k = b"..\\fora";
+        b.extend_from_slice(&(k.len() as u16).to_le_bytes());
+        b.extend_from_slice(k);
+        let sb = serializar(&bt);
+        b.extend_from_slice(&(sb.len() as u32).to_le_bytes());
+        b.extend_from_slice(&sb);
+        b.push(0);
+        let h = fnv1a64(&b);
+        b.extend_from_slice(&h.to_le_bytes());
+        let p = d.join("m.qpack");
+        std::fs::write(&p, &b).unwrap();
+        assert!(matches!(ler_pacote(&p), Err(ErroArq::Conteudo(_))));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn empacotar_recusa_chave_invalida() {
+        let d = pasta("chave_inv");
+        assert!(matches!(empacotar(&d, "..\\x", &d, 1), Err(ErroArq::Io(_))));
+        assert!(matches!(empacotar(&d, "", &d, 1), Err(ErroArq::Io(_))));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
