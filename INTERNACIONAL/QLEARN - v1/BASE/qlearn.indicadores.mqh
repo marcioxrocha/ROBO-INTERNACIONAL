@@ -10,7 +10,7 @@
 #ifndef QLEARN_INDICADORES_MQH
 #define QLEARN_INDICADORES_MQH
 
-#include "qlearn.cerebro.mqh"
+#include "qlearn.tipos.mqh"
 
 int g_ql_ema_r = INVALID_HANDLE;
 int g_ql_ema_l = INVALID_HANDLE;

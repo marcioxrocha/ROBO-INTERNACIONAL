@@ -3,7 +3,10 @@
 # Cada nome e um configs\BTCUSD\<nome>.ini deste robo; e copiado para C:\tmp\xm2\cfg\ e rodado com
 # terminal64.exe /portable /config:<ini>. Espera o terminal (e o relancamento do LiveUpdate) terminar
 # e mostra as linhas novas dos logs (agentes, Testador e terminal) que interessam.
-param([string[]]$Lista, [string]$Saida = 'C:\tmp\xm2\resultado_qlearn.txt', [int]$Minutos = 40)
+# -Despejo <pasta>: grava TODAS as linhas novas do agente de cada run em <pasta>\<nome>.log (UTF-8),
+# por exemplo para o compara_decisoes.ps1 ler as QLDEC so deste run.
+# Runs longos (APRENDER de anos, ticks reais): uma config por chamada e -Minutos maior.
+param([string[]]$Lista, [string]$Saida = 'C:\tmp\xm2\resultado_qlearn.txt', [int]$Minutos = 40, [string]$Despejo = '')
 
 $xm2     = 'C:\tmp\xm2'
 $exe     = Join-Path $xm2 'terminal64.exe'
@@ -38,6 +41,9 @@ function Test-Rodando {
   [bool](Get-Process terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$xm2*" })
 }
 
+# com -File a lista chega como um texto so ("a,b"): separa aqui
+$Lista = @($Lista | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 if (-not (Test-Path $exe)) { throw "copia portatil nao encontrada: $exe" }
 if (Test-Rodando) { throw "o terminal de $xm2 ja esta rodando; espere terminar" }
 
@@ -59,6 +65,10 @@ foreach ($cfg in $Lista) {
   $novas  = Read-Novo $antes
   # o log do Testador (Tester\logs) repete as linhas do agente com 'Core NN': conta so as do agente
   $agente = @($novas | Where-Object { $_ -notmatch "`tCore \d+`t" })
+  if ($Despejo) {
+    if (-not (Test-Path $Despejo)) { [void](New-Item -ItemType Directory -Path $Despejo) }
+    [IO.File]::WriteAllLines((Join-Path $Despejo "$cfg.log"), [string[]]$agente)
+  }
   $trades = @($agente | Where-Object { $_ -match 'QLEARN trade' })
   $dec    = @($agente | Where-Object { $_ -match 'QLDEC ' })
   # uma linha por trade: mostra a contagem e as 3 primeiras; o resto (init, erros, saldo) inteiro

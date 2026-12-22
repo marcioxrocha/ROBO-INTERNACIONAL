@@ -43,18 +43,21 @@ foreach ($l in $libs) {
   }
 }
 
-# 3. Compila o EA (antes de copiar para o xm2, para o .ex5 novo ir junto)
-Write-Host "`n== compilacao do EA"
-$log = [IO.Path]::ChangeExtension($ea, '.log')
-if (Test-Path $log) { Remove-Item $log -Force }
-$p = Start-Process -FilePath $editor -ArgumentList "/compile:`"$ea`"", "/inc:`"$mql5`"", '/log' -Wait -PassThru
-if (-not (Test-Path $log)) { throw "MetaEditor nao gerou o log ($log); saida $($p.ExitCode)" }
-$linhas = Get-Content $log -Encoding Unicode
-$linhas | Where-Object { $_ -match ' error | warning |: error|: warning' } | ForEach-Object { Write-Host "  $_" }
-$res = $linhas | Where-Object { $_ -match '^\s*Result:|result' } | Select-Object -Last 1
-Write-Host "  $res"
-Remove-Item $log -Force
-if ($res -notmatch '\b0 errors?\b') { throw "compilacao com erro" }
+# 3. Compila o EA, o exportador e o EA vazio (antes de copiar para o xm2, para os .ex5 novos irem junto)
+foreach ($fonte in @($ea, (Join-Path $pasta 'ferramentas\QLEARN_exportar.mq5'), (Join-Path $pasta 'testes\QLEARN_vazio.mq5'))) {
+  Write-Host "`n== compilacao de $(Split-Path $fonte -Leaf)"
+  $log = [IO.Path]::ChangeExtension($fonte, '.log')
+  if (Test-Path $log) { Remove-Item $log -Force }
+  $p = Start-Process -FilePath $editor -ArgumentList "/compile:`"$fonte`"", "/inc:`"$mql5`"", '/log' -Wait -PassThru
+  if (-not (Test-Path $log)) { throw "MetaEditor nao gerou o log ($log); saida $($p.ExitCode)" }
+  $linhas = Get-Content $log -Encoding Unicode
+  $linhas | Where-Object { $_ -match ' error | warning |: error|: warning' } | ForEach-Object { Write-Host "  $_" }
+  $res = $linhas | Where-Object { $_ -match '^\s*Result:|result' } | Select-Object -Last 1
+  Write-Host "  $res"
+  Remove-Item $log -Force
+  if ($res -notmatch '\b0 errors?\b') { throw "compilacao com erro: $fonte" }
+  if ($res -notmatch '\b0 warnings?\b') { Write-Warning "compilacao com avisos: $fonte" }
+}
 
 # 4. Copia a pasta para a copia portatil (sem cerebro\target)
 Write-Host "`n== copia para $destEa"

@@ -13,7 +13,7 @@
 #ifndef QLEARN_INPUTS_MQH
 #define QLEARN_INPUTS_MQH
 
-#include "qlearn.cerebro.mqh"
+#include "qlearn.tipos.mqh"
 
 enum QlModoTeste
   {
