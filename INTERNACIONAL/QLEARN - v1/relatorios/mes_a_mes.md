@@ -12,28 +12,44 @@ repetido para 24 meses (jan/2025 a dez/2026; dezembro de 2026 vai só até o dia
 
 ## Termos usados
 
+- **Aprendizado / avaliação:** aprendizado é o período que o robô usa para montar a tabela; avaliação é o
+  período seguinte, que ele nunca viu, onde se confere se o que aprendeu funciona.
 - **Janela:** quantos meses para trás o robô usa para aprender antes de cada mês (3, 6 ou 12 meses).
 - **Peso por idade:** o robô aprende com todo o histórico, mas cada mês vale menos quanto mais antigo for.
 - **Meia-vida:** a idade em que um mês passa a valer a metade; aqui, 6 meses (12 meses atrás vale ¼, 18 vale ⅛).
 - **Tabela fixa:** o jeito de hoje: aprende uma vez com 2021–2024 e não muda mais (é a referência).
+- **Varredura:** o teste anterior (`frequencia.md`), que treinou o robô uma vez em 2021–2024 e mediu
+  centenas de combinações de stop, alvo, limiar e teto para achar quantas operações por dia eram possíveis.
+- **Barulho (ruído) do treino:** quanto o resultado muda por acaso quando o robô é treinado de novo com
+  dados quase iguais; uma diferença menor que esse barulho não prova nada.
 - **PF (fator de lucro):** soma dos ganhos dividida pela soma das perdas. Acima de 1 ganha; abaixo de 1 perde.
 - **R:** o resultado do trade dividido pelo que ele arriscava até o stop (perder o stop inteiro = −1R).
 - **Sem custo / com custo:** a conta sem spread / pagando o spread real da XM de cada minuto.
 - **% de meses positivos:** em quantos dos 24 meses a soma de R ficou acima de zero (mês sem trade não conta como positivo).
-- **Cenário:** stop (kSL) / alvo (kTP) em ATR, limiar de entrada e teto de entradas por dia (ver o fim do relatório).
+- **ATR:** o tamanho médio de uma barra de M15; o stop e o alvo são medidos nele.
+- **kSL / kTP:** tamanho do stop / do alvo, em ATR (kSL 1,0 = stop de 1 ATR).
+- **Limiar de entrada:** o quanto a tabela precisa "preferir" entrar em vez de ficar de fora para abrir.
+  Mais baixo = entra mais vezes; negativo = entra até quando entrar parece um pouco pior que ficar de fora.
+- **Teto:** número máximo de entradas num mesmo dia (sem teto = sem limite).
+- **Cenário:** uma combinação de kSL / kTP / limiar / teto (lista completa na seção 7).
 
 ## Resumo
 
-- **Dar mais peso ao recente não mostrou ganho claro.** As janelas de 6 meses e de peso por idade
-  chegaram a PF ~1,11 sem custo no melhor cenário, mas a tabela fixa, no mesmo cenário, fica entre 0,92 e
-  1,07 dependendo de um detalhe mínimo do treino (veja o próximo item). A diferença é menor que o "barulho".
+- **Dar mais peso ao recente não mostrou ganho claro.** Olhando só os 4 cenários de faixa de
+  frequência (os que foram escolhidos sem olhar 2025–2026), a janela de 6 meses e a tabela fixa ficam as
+  duas em PF ≈ 1,00 sem custo. As janelas de 6 meses e de peso por idade chegaram a PF ~1,11 no melhor
+  cenário (f03_05), mas a tabela fixa, no mesmo cenário, fica entre 0,92 e 1,07 dependendo de um detalhe
+  mínimo do treino (próximo item). A diferença é menor que o barulho do treino.
 - **O treino é instável demais para comparar janelas com segurança.** A tabela fixa foi treinada duas vezes:
   uma com os dados deste teste e outra com **uma única barra de 15 minutos a menos** (a última de 2024).
-  Só isso mudou o mesmo cenário de 1,34 para 0,31 trade/dia e de PF 0,92 para 1,07; em outro cenário,
-  de 0,02 para 0,54 trade/dia e de PF 0,52 para 1,25. Qualquer vantagem de janela menor que isso pode ser sorte.
-- **Com custo, tudo perde, em todas as janelas.** PF com custo entre 0,33 e 0,74 (sem contar as linhas com poucos trades); nenhuma combinação
-  chegou perto de 1. As janelas novas perdem igual ou mais com custo que a fixa (média dos 5 cenários:
-  0,47 a 0,53 nas janelas, contra 0,52 e 0,63 nas duas versões da fixa), em parte porque operam mais vezes.
+  Só isso mudou o cenário f03_05 de 0,32 para 1,34 trade/dia (226 para 960 trades) e de PF 1,07 para 0,92;
+  no f1_2 o PF ficou igual (0,98 e 0,99), mas os trades caíram de 1,18 para 0,29 por dia (846 para 208).
+  Qualquer vantagem de janela menor que isso pode ser sorte. (No sl08_tp3 a mudança foi ainda maior, de
+  0,54 para 0,02 trade/dia, mas com só 17 trades essa linha não serve de prova.)
+- **Com custo, tudo perde, em todas as janelas.** PF com custo entre 0,34 e 0,73 (só cenários com 100
+  trades ou mais); nenhuma combinação chegou perto de 1. O custo tira de 0,30 a 0,66 de PF. As janelas novas
+  perdem igual ou mais com custo que a fixa (média dos 5 cenários: 0,47 a 0,53 nas janelas, contra 0,52 e
+  0,63 nas duas versões da fixa), em parte porque operam mais vezes.
 - **O número de trades por dia não fica onde foi pedido.** Os limiares foram ajustados numa tabela de 4 anos
   e 50 passadas; numa tabela de poucos meses e 20 passadas o mesmo limiar entra muito mais (ou muito menos)
   vezes: o cenário de 2–3 trades/dia virou 6 a 8 por dia, e o de 0,5–1 virou 1,6 a 1,9.
@@ -51,7 +67,7 @@ comparação justa é janela contra fixa **no mesmo cenário** (seção 2). Toda
 | 6 meses | f03_05 | 1,12 | 0,54 | 0,81 | 50% / 17% | 1,00 | 0,53 | 2,20 | 42% / 11% |
 | 12 meses | f2_3 | 1,05 | 0,47 | 6,13 | 54% / 0% | 0,97 | 0,47 | 2,07 | 42% / 13% |
 | Peso por idade | f03_05 | 1,11 | 0,53 | 0,79 | 42% / 8% | 0,97 | 0,48 | 2,59 | 44% / 7% |
-| Fixa (deste teste) | f05_1 | 1,12 | 0,74 | 0,58 | 75% / 29% | 0,91 | 0,52 | 1,73 | 45% / 12% |
+| Fixa (deste teste) | f05_1 | 1,12 | 0,73 | 0,58 | 75% / 29% | 0,91 | 0,52 | 1,73 | 45% / 12% |
 | Fixa (igual à varredura, 1 barra a menos) | sl08_tp3 | 1,25 | 0,65 | 0,54 | 54% / 29% | 1,05 | 0,63 | 1,17 | 50% / 22% |
 
 A tabela fixa "deste teste" é a do comando pedido. A "igual à varredura" é a mesma coisa sem a última barra
@@ -69,7 +85,10 @@ As duas são o mesmo método; a diferença entre elas mostra o tamanho do barulh
 | sl08_tp3 | 1,15 | 1,02 | 0,88 | 0,78 | 0,52 (17 trades) | 1,25 |
 
 Em negrito, quando a janela ficou acima **das duas** fixas. Só aconteceu em 2 dos 5 cenários, e por pouco
-(0,04 a 0,07 de PF acima da melhor das duas fixas), bem menos que a diferença entre as duas fixas no mesmo cenário (até 0,73). Mês a mês,
+(0,04 a 0,07 de PF acima da melhor das duas fixas), bem menos que a diferença entre as duas fixas no f03_05
+(0,15 de PF, com 4 vezes mais trades numa do que na outra). Nos 4 cenários de faixa, a média do PF sem custo
+fica em 0,94 (3 meses), 1,00 (6 meses), 0,99 (12 meses), 1,01 (peso por idade), 1,00 (fixa deste teste) e
+1,00 (fixa da varredura): praticamente iguais. Mês a mês,
 a janela ganhou da fixa (em soma de R, sem custo) em cerca de metade dos meses na maioria dos casos (de 5 a 19 de 24). Os melhores: 6 meses no f03_05, 17 de 24
 contra a fixa deste teste e 13 de 24 contra a fixa da varredura; peso por idade no f2_3, 18 e 19 de 24
 (o melhor caso, mas com custo esse cenário perde em todos os meses).
@@ -158,35 +177,78 @@ Com custo, a janela de 6 meses só ficou acima de PF 1 em 4 dos 24 meses (um del
 ## 5. Conclusão
 
 O teste não mostrou que dar mais peso ao recente melhore o robô: no mesmo cenário, as janelas de 3, 6 e
-12 meses e o peso por idade ficam ora um pouco acima, ora abaixo da tabela fixa, e, quando a janela fica acima das duas versões da fixa, a vantagem (0,04 a 0,07 de
-PF sem custo) é muito menor que a diferença que **uma única barra a mais** no treino provoca na
-própria tabela fixa (até 0,73 de PF e de 0,02 para 0,54 trade/dia). Por isso não dá para apontar "a melhor
-janela": a escolha seria decidida pelo acaso do treino, não pela janela. O custo continua sendo o problema
-maior: ele tira de 0,4 a 0,6 de PF em todas as janelas, e as janelas novas, que operam mais, perdem igual
-ou mais com spread que a fixa. Para a etapa 2 isso quer dizer que o robô primeiro precisa de uma tabela **estável** (que
-não mude de comportamento com um detalhe dos dados) e de trades que paguem o spread; só depois faz sentido
-voltar a testar o peso do recente. **Não recomendo conta real.**
+12 meses e o peso por idade ficam ora um pouco acima, ora abaixo da tabela fixa, e nos 4 cenários de faixa
+a média de todas fica perto de PF 1,00 sem custo. Quando uma janela fica acima das duas versões da fixa, a
+vantagem (0,04 a 0,07 de PF sem custo) é menor que a diferença que **uma única barra a mais** no treino
+provoca na própria tabela fixa (no f03_05: 0,15 de PF e de 0,32 para 1,34 trade/dia). Por isso não dá para
+apontar "a melhor janela": a escolha seria decidida pelo acaso do treino, não pela janela. O custo continua
+sendo o problema maior: ele tira de 0,30 a 0,66 de PF (0,38 na melhor linha, a fixa deste teste no f05_1), e
+as janelas novas, que operam mais, perdem igual ou mais com spread que a fixa. Para a etapa 2 isso quer dizer
+que o robô primeiro precisa de uma tabela **estável** (que não mude de comportamento com um detalhe dos
+dados) e de trades que paguem o spread; só depois faz sentido voltar a testar o peso do recente.
+**Não recomendo conta real.**
 
-## 6. Como foi feito
+## 6. O que a investigação mostrou sobre a instabilidade
 
-- Comando (tempo total: 9 min 34 s):
+Por que uma barra a mais muda tanto o robô? Três motivos, que se somam:
+
+- **O sorteio do treino é uma sequência só.** Durante o treino o robô às vezes faz uma jogada ao acaso para
+  experimentar; esses sorteios saem de uma única sequência que corre do primeiro ao último dia. Uma barra a
+  mais no fim da 1ª passada empurra a sequência, e todas as passadas seguintes recebem sorteios diferentes:
+  é como treinar com outra "semente" de sorte.
+- **O robô nunca para de experimentar nem de corrigir.** Até o fim do treino ele ainda faz 5% de jogadas ao
+  acaso e cada trade continua mexendo na nota com o mesmo peso (10%). As notas não se assentam; ficam
+  oscilando em volta de um valor, e as diferenças entre "entrar" e "ficar de fora" são minúsculas
+  (milésimos), menores que essa oscilação.
+- **Com limiar negativo, o robô entra em situações que nunca viu.** Uma situação de mercado que não
+  apareceu no treino fica com nota 0 para tudo; como 0 é maior que um limiar negativo (−0,005, −0,025), o
+  robô entra nela. Basta o treino ver ou deixar de ver algumas situações para o número de trades por dia
+  pular (é o que fez o f03_05 ir de 0,32 para 1,34 por dia).
+
+O que a etapa 2 deve testar primeiro:
+
+1. **Medir o barulho:** treinar a mesma tabela várias vezes nos mesmos dados, mudando só a semente de
+   sorteio, e ver quanto o PF e os trades por dia variam. Só uma diferença maior que essa variação conta.
+2. **Não entrar no escuro:** exigir um número mínimo de vezes que a situação apareceu no treino antes de
+   entrar (ou usar só limiar positivo), para que situações nunca vistas fiquem de fora.
+
+## 7. Como foi feito
+
+- Comando do teste principal (tempo total: 9 min 34 s):
   `qlearn mensal --csv <dados\aprender>,<dados\avaliar> --chave BTCUSD_M15_20261222 --inicio 2025-01
   --fim 2026-12 --janelas 3,6,12,peso,fixa --epocas 20 --epocas-fixa 50 --meia-vida 6 --fixa-ate 2025-01
   --sem-spread --cenarios relatorios/cenarios_mes_a_mes.csv --saida relatorios/mes_a_mes_2026-12-22.csv`
+  (`<dados>` = `%APPDATA%\MetaQuotes\Terminal\Common\Files\QLEARN\dados`).
 - Os dois arquivos de dados (2021–2024 e 2025–2026) foram lidos juntos como um só histórico. Para cada mês e
   cada janela, uma tabela **nova** (sem herdar a do mês anterior), 20 passadas, treino sem spread; a fixa,
   uma vez, 50 passadas em tudo antes de 01/01/2025. Avaliação mês a mês, sem e com o spread real.
-- A fixa "igual à varredura" foi rodada à parte, com o mesmo comando (só a janela fixa) e o arquivo de
-  2025–2026 sem a barra de 31/12/2024 23:45. Ela deu a tabela idêntica à da varredura e repetiu os números
-  de `frequencia.md` (diferenças de até 0,01 de PF, por cortar a avaliação no fim de cada mês).
+- **Por que a fixa deste teste é diferente da varredura:** o arquivo de 2025–2026 (`dados\avaliar`) começa
+  em 31/12/2024 23:45. Lido junto com 2021–2024 e cortado em 01/01/2025 00:00, essa barra de M15 (e os seus
+  15 minutos de M1, 23:45 a 23:59) entra no treino da fixa. Na varredura ela não entrava, porque lá o treino
+  usava só `dados\aprender`, que termina em 31/12/2024 23:30.
+- **A fixa "igual à varredura"** (`relatorios/mes_a_mes_fixa_varredura_2026-12-22.csv`) foi rodada à parte:
+  1. Cópia dos dois arquivos de `dados\avaliar` (`BTCUSD_M15_20261222_barras.csv` e `_m1.csv`) numa pasta
+     nova, mantendo as linhas de cabeçalho (`#`) e só as linhas com `tempo` ≥ 1735689600 (01/01/2025 00:00,
+     hora do servidor). Saem 1 linha do arquivo de barras (tempo 1735688700 = 31/12/2024 23:45) e 15 do
+     de M1. Por exemplo:
+     `awk -F';' '/^#/ || $1+0>=1735689600' <dados\avaliar>\BTCUSD_M15_20261222_barras.csv > <copia>\BTCUSD_M15_20261222_barras.csv`
+     (o mesmo para `_m1.csv`).
+  2. `qlearn mensal --csv <dados\aprender>,<copia> --chave BTCUSD_M15_20261222 --inicio 2025-01 --fim 2026-12
+     --janelas fixa --epocas 20 --epocas-fixa 50 --fixa-ate 2025-01 --sem-spread
+     --cenarios relatorios/cenarios_mes_a_mes.csv --saida relatorios/mes_a_mes_fixa_varredura_2026-12-22.csv`
+  - As tabelas treinadas assim são idênticas, byte a byte, às da varredura, e o resultado repete
+    `frequencia.md` (diferenças de até 0,01 de PF, por cortar a avaliação no fim de cada mês).
 - Cenários (`relatorios/cenarios_mes_a_mes.csv`), kSL / kTP / limiar / teto:
   - f03_05 = 1,0 / 1,5 / −0,005 / 2; f05_1 = 1,5 / 1,0 / 0,05 / sem teto; f1_2 = 1,5 / 1,5 / 0,01 / sem
     teto; f2_3 = 1,5 / 2,0 / −0,025 / sem teto (os vencedores de faixa de `frequencia.md`).
   - sl08_tp3 = 0,8 / 3,0 / −0,001 / 2: o cenário citado em `frequencia.md` (PF 1,33 no aprendizado, 1,25
     na avaliação sem custo, 0,65 com custo). O limiar não estava escrito lá; esses números só acontecem com
-    limiar de −0,005 a 0,002 (todos dão o mesmo resultado na varredura), e foi usado −0,001, do meio.
+    limiar de −0,005 a 0,002 (todos dão o mesmo resultado na varredura), e foi usado −0,001, do meio. Este
+    cenário foi lembrado justamente por ter ido bem em 2025–2026, então ele favorece quem o usa.
   - sl08_tp3_l03 = 0,8 / 3,0 / 0,3 / 2: a regra combinada para o caso de o limiar não estar escrito era
     pegar o de maior PF no aprendizado; ela dá limiar 0,3, mas com só 85 trades em 4 anos (0,06/dia) e não
     é o cenário que `frequencia.md` descreve. Fica na tabela só para registro; não entra na média dos 5
     nem na escolha do melhor cenário.
-- Saída completa (uma linha por janela × cenário × mês × custo, mais o total): `relatorios/mes_a_mes_2026-12-22.csv`.
+- Arquivos de resultado: `relatorios/mes_a_mes_2026-12-22.csv` (teste principal: uma linha por janela ×
+  cenário × mês × custo, mais o total) e `relatorios/mes_a_mes_fixa_varredura_2026-12-22.csv` (só a fixa
+  igual à varredura, mesmo formato).
