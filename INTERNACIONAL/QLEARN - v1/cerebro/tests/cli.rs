@@ -366,3 +366,32 @@ fn varrer_gera_linhas() {
     assert_eq!(qlearn(&args).status.code(), Some(1));
     let _ = std::fs::remove_dir_all(&raiz);
 }
+
+#[test]
+fn varrer_recusa_trabalho_existente() {
+    let raiz = pasta("varrer_rec");
+    let csv = raiz.join("aprender");
+    gerar_csv(&csv, &Config::default(), 100);
+    let (out, trab) = (raiz.join("o.csv"), raiz.join("trab"));
+    let args = |extra: &[&'static str]| {
+        let mut v = vec![
+            "varrer", "--csv", s(&csv), "--chave", K, "--epocas", "1", "--ksl", "1", "--ktp", "2", "--limiares", "0",
+            "--tetos", "1", "--saida", s(&out), "--trabalho", s(&trab),
+        ];
+        v.extend(extra);
+        v
+    };
+    ok(&qlearn(&args(&[])));
+    let o = qlearn(&args(&[]));
+    assert_eq!(o.status.code(), Some(1), "{}", erro(&o));
+    assert!(erro(&o).contains("--continuar"), "{}", erro(&o));
+    ok(&qlearn(&args(&["--continuar"])));
+    // valores repetidos ou <= 0
+    for (flag, v) in [("--ksl", "1,1"), ("--ktp", "0"), ("--ksl", "-1")] {
+        let mut a = args(&["--continuar"]);
+        let i = a.iter().position(|x| *x == flag).unwrap();
+        a[i + 1] = v;
+        assert_eq!(qlearn(&a).status.code(), Some(1), "{} {}", flag, v);
+    }
+    let _ = std::fs::remove_dir_all(&raiz);
+}

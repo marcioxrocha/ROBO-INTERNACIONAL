@@ -1046,6 +1046,32 @@ mod testes {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    #[test]
+    fn sem_spread_venda_sai_no_bid() {
+        // venda a 100 (bid); SL 101, TP 98. Máxima 100,5 e mínima 97,75.
+        // Com spread 2 (0,5): ask máximo 101 ≥ SL → perde (−4 pts, r −1).
+        // Sem spread: SL não tocado, TP tocado no bid (+8 pts, r 2).
+        let barras = vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 100.5, 97.75, 98.0, 2.0)];
+        let m1 = vec![m(900, 100.0, 100.5, 97.75, 98.0, 2.0)];
+        let d = pasta("venda_com");
+        let mut ag = agente(&d, &[(0, VENDER), (2, MANTER)]);
+        rodar_epoca(&mut ag, &dados(barras.clone(), m1.clone()), None).unwrap();
+        let e = salvo(&mut ag, &d);
+        confere(&e.log[0], 900, -4.0, -1.0);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+
+        let mut dd = dados(barras, m1);
+        dd.zerar_spread();
+        let d = pasta("venda_sem");
+        let mut ag = agente(&d, &[(0, VENDER), (2, MANTER)]);
+        rodar_epoca(&mut ag, &dd, None).unwrap();
+        let e = salvo(&mut ag, &d);
+        confere(&e.log[0], 900, 8.0, 2.0);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// Teto de 1 entrada por dia, entrada forçada em toda barra, SL sempre tocado na própria barra.
     fn teto_um(nome: &str, tempos: &[i64]) -> ResumoEpoca {
         let c = Config { limiar_entrada: -1e9, max_trades_dia: 1.0, ..cfg() };

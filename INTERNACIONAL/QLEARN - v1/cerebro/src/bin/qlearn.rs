@@ -18,7 +18,7 @@ const USO: &str = "uso:
   qlearn treinar --dados <pasta> --csv <pasta> --chave <k> --epocas <N> [--sem-spread] [--log-decisoes <arq>]
   qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--sem-spread] [--log-decisoes <arq>]
   qlearn varrer --csv <pasta> [--csv-aval <pasta>] --chave <k> --epocas <N> --ksl <lista> --ktp <lista>
-                --limiares <lista> --tetos <lista> [--sem-spread] --saida <arq.csv> [--trabalho <pasta>]
+                --limiares <lista> --tetos <lista> [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
   qlearn inspecionar --dados <pasta> --chave <k> [--pacote <arq>] [--peso-demo 3] --saida <csv>
   qlearn empacotar --dados <pasta> --chave <k> --destino <pasta>
   qlearn desempacotar --pacote <arq> --dados <pasta> [--substituir]";
@@ -269,7 +269,7 @@ fn varrer(args: &[String]) -> R<()> {
     let a = Args::ler(
         args,
         &["--csv", "--csv-aval", "--chave", "--epocas", "--ksl", "--ktp", "--limiares", "--tetos", "--saida", "--trabalho"],
-        &["--sem-spread"],
+        &["--sem-spread", "--continuar"],
     )?;
     let csv = PathBuf::from(a.obr("--csv")?);
     let chave = a.chave()?;
@@ -279,8 +279,17 @@ fn varrer(args: &[String]) -> R<()> {
         _ => return Err(uso(format!("valor invalido para --epocas: {}", ep))),
     };
     let (ksls, ktps, limiares, tetos) = (lista(&a, "--ksl")?, lista(&a, "--ktp")?, lista(&a, "--limiares")?, lista(&a, "--tetos")?);
+    for (nome, l) in [("--ksl", &ksls), ("--ktp", &ktps)] {
+        if l.iter().any(|&x| x <= 0.0) {
+            return Err(uso(format!("{} precisa ter so valores > 0", nome)));
+        }
+        if l.iter().enumerate().any(|(i, x)| l[..i].contains(x)) {
+            return Err(uso(format!("{} tem valores repetidos", nome)));
+        }
+    }
     let saida = PathBuf::from(a.obr("--saida")?);
     let sem = a.flag("--sem-spread");
+    let continuar = a.flag("--continuar");
 
     // cada CSV é lido uma vez; a cópia sem spread é só uma cópia zerada
     let mut apr = carregar(&csv, chave).map_err(falha)?;
@@ -305,7 +314,7 @@ fn varrer(args: &[String]) -> R<()> {
             (std::env::temp_dir().join(format!("qlearn_varrer_{}_{}", std::process::id(), ns)), true)
         }
     };
-    let r = varrer_tudo(&trabalho, chave, epocas, &ksls, &ktps, &limiares, &tetos, sem, &mut apr, &mut aval, base, &saida);
+    let r = varrer_tudo(&trabalho, chave, epocas, &ksls, &ktps, &limiares, &tetos, sem, continuar, &mut apr, &mut aval, base, &saida);
     if apagar {
         let _ = std::fs::remove_dir_all(&trabalho);
     }
@@ -322,11 +331,25 @@ fn varrer_tudo(
     limiares: &[f64],
     tetos: &[f64],
     sem: bool,
+    continuar: bool,
     apr: &mut Dados,
     aval: &mut Option<(Dados, Dados)>,
     base: qlearn_cerebro::config::Config,
     saida: &Path,
 ) -> R<()> {
+    if !continuar {
+        for &ksl in ksls {
+            for &ktp in ktps {
+                let bt = caminho_fonte(&trabalho.join(format!("{}_{}", ksl, ktp)), chave, Fonte::Backtest);
+                if bt.exists() {
+                    return Err(falha(format!(
+                        "{} ja existe: o treino seria somado ao antigo (misturando epocas, CSV ou --sem-spread); use outra --trabalho ou --continuar",
+                        bt.display()
+                    )));
+                }
+            }
+        }
+    }
     let erro_s = |e: std::io::Error| falha(format!("erro gravando {}: {}", saida.display(), e));
     let mut w = BufWriter::new(File::create(saida).map_err(erro_s)?);
     writeln!(w, "{}", CABECALHO_VARREDURA).map_err(erro_s)?;
