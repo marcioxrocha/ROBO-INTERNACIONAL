@@ -72,34 +72,34 @@ pub fn serializar(e: &EstadoFonte) -> Vec<u8> {
 }
 
 /// Leitor com limites verificados: nunca entra em panic.
-struct Leitor<'a> {
-    b: &'a [u8],
-    pos: usize,
+pub(crate) struct Leitor<'a> {
+    pub(crate) b: &'a [u8],
+    pub(crate) pos: usize,
 }
 
 impl<'a> Leitor<'a> {
-    fn pegar(&mut self, n: usize) -> Result<&'a [u8], ErroArq> {
+    pub(crate) fn pegar(&mut self, n: usize) -> Result<&'a [u8], ErroArq> {
         let fim = self.pos.checked_add(n).ok_or_else(trunc)?;
         let r = self.b.get(self.pos..fim).ok_or_else(trunc)?;
         self.pos = fim;
         Ok(r)
     }
-    fn u8(&mut self) -> Result<u8, ErroArq> {
+    pub(crate) fn u8(&mut self) -> Result<u8, ErroArq> {
         Ok(self.pegar(1)?[0])
     }
-    fn u16(&mut self) -> Result<u16, ErroArq> {
+    pub(crate) fn u16(&mut self) -> Result<u16, ErroArq> {
         Ok(u16::from_le_bytes(self.pegar(2)?.try_into().map_err(|_| trunc())?))
     }
-    fn u32(&mut self) -> Result<u32, ErroArq> {
+    pub(crate) fn u32(&mut self) -> Result<u32, ErroArq> {
         Ok(u32::from_le_bytes(self.pegar(4)?.try_into().map_err(|_| trunc())?))
     }
-    fn u64(&mut self) -> Result<u64, ErroArq> {
+    pub(crate) fn u64(&mut self) -> Result<u64, ErroArq> {
         Ok(u64::from_le_bytes(self.pegar(8)?.try_into().map_err(|_| trunc())?))
     }
-    fn i64(&mut self) -> Result<i64, ErroArq> {
+    pub(crate) fn i64(&mut self) -> Result<i64, ErroArq> {
         Ok(i64::from_le_bytes(self.pegar(8)?.try_into().map_err(|_| trunc())?))
     }
-    fn f64(&mut self) -> Result<f64, ErroArq> {
+    pub(crate) fn f64(&mut self) -> Result<f64, ErroArq> {
         Ok(f64::from_le_bytes(self.pegar(8)?.try_into().map_err(|_| trunc())?))
     }
     fn f64_finito(&mut self, que: &str) -> Result<f64, ErroArq> {
@@ -112,7 +112,7 @@ impl<'a> Leitor<'a> {
     }
 }
 
-fn trunc() -> ErroArq {
+pub(crate) fn trunc() -> ErroArq {
     ErroArq::Conteudo("arquivo truncado".to_string())
 }
 
@@ -192,11 +192,11 @@ pub fn desserializar(b: &[u8]) -> Result<EstadoFonte, ErroArq> {
     })
 }
 
-fn io(e: std::io::Error) -> ErroArq {
+pub(crate) fn io(e: std::io::Error) -> ErroArq {
     ErroArq::Io(e.to_string())
 }
 
-fn com_sufixo(caminho: &Path, sufixo: &str) -> PathBuf {
+pub(crate) fn com_sufixo(caminho: &Path, sufixo: &str) -> PathBuf {
     let mut nome = caminho.as_os_str().to_os_string();
     nome.push(sufixo);
     PathBuf::from(nome)

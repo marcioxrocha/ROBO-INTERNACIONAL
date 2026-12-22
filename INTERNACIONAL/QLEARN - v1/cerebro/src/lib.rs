@@ -1,6 +1,7 @@
 pub mod arquivo;
 pub mod config;
 pub mod fonte;
+pub mod pacote;
 pub mod pausa;
 pub mod politica;
 pub mod recompensa;
