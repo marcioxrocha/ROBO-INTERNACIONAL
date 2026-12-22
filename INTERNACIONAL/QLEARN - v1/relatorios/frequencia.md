@@ -12,7 +12,19 @@ da cópia portátil (`C:\tmp\xm2`), ticks reais, conta de **US$ 300**.
 - **Limiar de entrada:** o quanto a tabela precisa "preferir" entrar em vez de ficar de fora para abrir.
   Mais baixo = entra mais vezes; mais alto = mais seletivo.
 - **Teto por dia:** número máximo de entradas num mesmo dia (0 = sem teto).
-- **kSL / kTP:** tamanho do stop e do alvo, em ATR (tamanho médio de uma barra de M15).
+- **kSL / kTP:** tamanho do stop e do alvo, em ATR.
+- **ATR:** o tamanho médio de uma barra de M15; o stop e o alvo são medidos nele.
+- **Situação de mercado:** a combinação de tendência/volatilidade (10 tipos) com a faixa do RSI (10
+  faixas) na barra atual, ou seja, 100 situações possíveis.
+- **Tabela:** o que o robô aprendeu: para cada situação de mercado, uma nota para "comprar", "vender" e
+  "ficar de fora". Ele faz o que tiver a nota maior.
+- **Passada:** uma leitura completa dos 4 anos de aprendizado pelo robô, ajustando a tabela trade a trade.
+- **Acerto:** a porcentagem de trades que terminaram no lucro.
+- **Maior queda (saldo / capital):** a maior perda, em % da conta, entre um topo e o fundo seguinte;
+  "saldo" conta só trades fechados, "capital" conta também o trade aberto.
+- **Lote mínimo:** o menor tamanho de ordem que a XM aceita no BTCUSD (0,01).
+- **Magic:** o número que separa as operações e a tabela de cada robô; cada finalista tem o seu, para
+  não misturar com o robô de produção.
 
 ## Resumo
 
@@ -52,7 +64,17 @@ O que cada coluna quer dizer, em uma linha:
 - **Testador US$ 300:** o robô de verdade no MT5, ticks reais, conta de US$ 300, lote mínimo da XM, com a pausa de segurança ligada.
 
 Trades por dia: no aprendizado contam só os dias com mercado aberto (1.345 dias, porque até 2021 o BTC
-na XM não abria no fim de semana); na avaliação e no Testador, 2025–2026 tem ~716 dias corridos.
+na XM não abria no fim de semana); na avaliação e no Testador, 2025–2026 tem 718 dias com mercado aberto.
+As faixas valem pelo número de trades por dia **no aprendizado**; na avaliação o mesmo cenário pode
+sair um pouco da faixa (por exemplo, 3,07/dia no cenário da faixa 2–3).
+
+Acerto: no treinador (aprendizado e avaliação) é a fração de trades com resultado em R acima de zero;
+no Testador é a fração de trades com lucro em dinheiro acima de zero, já pagando o spread. Por isso os
+dois não se comparam diretamente.
+
+Uma pista para a etapa 2 (não muda a regra de escolha): o cenário stop 0,8 / alvo 3,0 / teto 2 foi o
+que melhor se manteve fora do treino sem custo (PF 1,33 no aprendizado, 1,25 na avaliação sem custo),
+mas com custo ficou em 0,65.
 
 ## 2. Os finalistas no Testador (US$ 300, 01/01/2025 a 18/12/2026)
 
@@ -91,14 +113,19 @@ contam a mesma história. O finalista 2 usa stop de 1,5 ATR; numa conta de US$ 3
 - **Qual faixa vale a pena sem custo?** Só a de **0,3 a 0,5 trade por dia** fica no lucro sem custo nos
   dados novos, e com PF de apenas 1,07 (no aprendizado era 1,49). As outras ficam em torno de 1,0, ou
   seja, sem vantagem nenhuma. Entrar menos vezes ajuda um pouco, mas a vantagem que a tabela mostra no
-  treino **não se repete fora dele**: entre todos os cenários, o PF do aprendizado praticamente não
-  ajuda a prever o PF da avaliação.
+  treino **não se repete fora dele**: nos 1.396 cenários com pelo menos 100 trades no aprendizado, a
+  correlação entre o PF do aprendizado e o PF da avaliação (os dois sem custo) é de só 0,20 (vai de 0,
+  nenhuma relação, a 1, relação perfeita); olhando só os 1.205 que operam 0,3 por dia ou mais (e com
+  pelo menos 50 trades na avaliação), cai para 0,05. Ou seja, um PF alto no aprendizado quase não diz
+  nada sobre o PF nos dados novos.
 - **Quanto o spread tira?** Entre 0,08 e 0,19 R por trade, o que derruba o PF em 0,3 a 0,45. Um robô
   que fica "no zero a zero" sem custo vira PF 0,5–0,7 com custo. Para sobrar lucro depois do spread, a
   tabela precisaria de PF bem acima de 1,3 **nos dados novos e sem custo**, e hoje está em 1,07 no melhor caso.
 - **O que a etapa 2 precisa resolver:**
-  1. **Fazer a vantagem valer fora do treino.** A tabela usa só 66 situações de mercado (de 100 possíveis) e a
-     diferença entre "entrar" e "ficar de fora" é minúscula na maioria deles; o que ela aprende em
+  1. **Fazer a vantagem valer fora do treino.** Nas tabelas dos dois finalistas, só 66 das 100
+     situações de mercado apareceram alguma vez com o robô fora do mercado nos 4 anos de aprendizado
+     (contagem feita na própria tabela), e a diferença de nota entre "entrar" e "ficar de fora" é
+     minúscula na maioria delas; o que ela aprende em
      2021–2024 não se repete em 2025–2026. É preciso uma descrição do mercado que diga algo de útil,
      não só mais passadas de treino.
   2. **Pagar o spread.** Trades que buscam alvos de 1 a 2 ATR em M15 pagam um spread que é uma fração
