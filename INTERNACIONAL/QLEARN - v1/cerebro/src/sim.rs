@@ -3,7 +3,7 @@
 
 use crate::agente::Agente;
 use crate::arquivo::chave_valida;
-use crate::config::{Config, N_CAMPOS};
+use crate::config::{Config, N_CAMPOS, N_CAMPOS_ANTIGO};
 use crate::regime::Obs;
 use crate::tabela::{COMPRADO, COMPRAR, FECHAR, SEM_POSICAO, VENDER, VENDIDO};
 use std::fs::File;
@@ -233,7 +233,7 @@ pub fn carregar(pasta_csv: &Path, chave: &str) -> Result<Dados, String> {
                     vals.push(f.ok_or_else(|| erro(format!("#config: valor {} invalido: '{}'", i + 1, x)))?);
                 }
                 let c = Config::de_slice(&vals)
-                    .ok_or_else(|| erro(format!("#config precisa de {} valores, tem {}", N_CAMPOS, vals.len())))?;
+                    .ok_or_else(|| erro(format!("#config precisa de {} ou {} valores, tem {}", N_CAMPOS_ANTIGO, N_CAMPOS, vals.len())))?;
                 config = Some(c);
             } else if let Some(v) = resto.strip_prefix("ponto=") {
                 let p = v.trim().parse::<f64>().ok().filter(|p| p.is_finite() && *p > 0.0);
@@ -963,6 +963,21 @@ mod testes {
     }
 
     #[test]
+    fn carrega_config_67() {
+        // CSV antigo (67 valores): limiar e teto ficam no padrão
+        let d = pasta("config_67");
+        let c = Config { adx_tendencia: 26.0, limiar_entrada: -0.4, max_trades_dia: 3.0, ..Config::default() };
+        let v: Vec<String> = c.para_vec()[..67].iter().map(|x| format!("{}", x)).collect();
+        escreve(&d, &format!("#config={}\n#ponto=0.25\n{}{}", v.join(";"), L1, L2), "900;100;101;99;100.5;2\n");
+        let dd = carregar(&d, K).unwrap();
+        assert_eq!(dd.config.adx_tendencia, 26.0);
+        assert_eq!(dd.config.hash(), c.hash());
+        assert_eq!(dd.config.limiar_entrada, 0.0);
+        assert_eq!(dd.config.max_trades_dia, 0.0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn stops_level_do_cabecalho() {
         let d = pasta("stops");
         let c = Config::default();
@@ -998,7 +1013,8 @@ mod testes {
         assert!(carregar(&d, "OUTRA").is_err());
         // config com 66 valores
         let v: Vec<String> = c.para_vec()[..66].iter().map(|x| format!("{}", x)).collect();
-        assert!(!erro(&format!("#config={}\n#ponto=0.25\n{}{}", v.join(";"), L1, L2), m1).is_empty());
+        let e = erro(&format!("#config={}\n#ponto=0.25\n{}{}", v.join(";"), L1, L2), m1);
+        assert!(e.contains("67 ou 69 valores, tem 66"), "{}", e);
         // sem ponto
         let sem_ponto = format!("#config={}\n{}{}", h.lines().next().unwrap().trim_start_matches("#config="), L1, L2);
         assert!(!erro(&sem_ponto, m1).is_empty());
