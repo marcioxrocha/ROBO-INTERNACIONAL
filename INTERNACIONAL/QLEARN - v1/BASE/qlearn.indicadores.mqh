@@ -78,6 +78,8 @@ bool QlIndLer(const QlConfig &c, QlObs &o)
    o.atr        = atr[jan - 1];
    o.fechamento = fech[jan - 1];
    o.natr_media = soma / jan;
+   // dia da barra em que se decide (a aberta): o teto diario conta por este dia
+   o.dia        = MathFloor((double)iTime(_Symbol, _Period, 0) / 86400.0);
    return true;
   }
 

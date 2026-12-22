@@ -24,6 +24,10 @@
 //|                                                                  |
 //| Conta sempre hedging: em netting o OnInit recusa.                |
 //| Uma posicao por magic+simbolo.                                   |
+//| Lote pelo risco (InpRiscoPct); abaixo do minimo da corretora usa |
+//| o minimo so se o risco nele <= InpRiscoMaxPct do saldo.          |
+//| Teto diario (InpMaxTradesDia) na DLL; no OnInit a EA conta as    |
+//| entradas de hoje no historico e informa (ql_definir_trades_hoje).|
 //+------------------------------------------------------------------+
 #property copyright "ROBOS"
 #property version   "1.00"
@@ -55,6 +59,7 @@ bool     g_sem_trava = false;  // Real/Demo sem a trava (outra instancia usa a c
 double   g_pk_geracao = -1.0;  // Real: geracao e data do pacote em uso (avisa quando muda)
 double   g_pk_criado  = -1.0;
 string   g_ult_aviso = "";     // ultimo aviso da DLL (painel)
+long     g_dia_log_risco = -1; // Testador: ultimo dia com a linha "risco no lote minimo" (1 por dia)
 
 #define QL_MAX_TENTATIVAS 10   // leituras de indicador por barra antes de desistir dela
 #define QL_MAX_SEM_SAIDA  3    // barras esperando o historico confirmar a saida
@@ -251,6 +256,42 @@ void QlVerificarFechamento()
   }
 
 //+------------------------------------------------------------------+
+//| Reinicio no meio do dia: conta as entradas de hoje (deals IN do  |
+//| magic+simbolo desde 00:00 do servidor) e informa a DLL, para o   |
+//| teto diario continuar valendo                                    |
+//+------------------------------------------------------------------+
+void QlInformarTradesHoje()
+  {
+   datetime inicio = iTime(_Symbol, PERIOD_D1, 0);
+   if(inicio <= 0)
+      inicio = (datetime)(((long)TimeCurrent() / 86400) * 86400);
+   long dia = (long)MathFloor((double)inicio / 86400.0);
+   int n = 0;
+   if(HistorySelect(inicio, TimeCurrent() + 60))
+     {
+      int total = HistoryDealsTotal();
+      for(int i = 0; i < total; i++)
+        {
+         ulong d = HistoryDealGetTicket(i);
+         if(d == 0)
+            continue;
+         if(HistoryDealGetInteger(d, DEAL_ENTRY) == DEAL_ENTRY_IN &&
+            HistoryDealGetInteger(d, DEAL_MAGIC) == InpMagic &&
+            HistoryDealGetString(d, DEAL_SYMBOL) == _Symbol)
+            n++;
+        }
+     }
+   else
+      PrintFormat("QLEARN %s: HistorySelect falhou (erro %d); entradas de hoje contadas como 0", g_chave, GetLastError());
+   int r = ql_definir_trades_hoje(g_h, dia, n);
+   if(r < 0)
+      PrintFormat("QLEARN ql_definir_trades_hoje falhou (%d): %s", r, QlUltimoErro());
+   PrintFormat("QLEARN %s: entradas hoje (desde %s): %d; teto por dia %s; limiar de entrada %.4f; risco maximo no lote minimo %.2f%%",
+               g_chave, TimeToString(inicio, TIME_DATE | TIME_MINUTES), n,
+               (InpMaxTradesDia > 0) ? IntegerToString(InpMaxTradesDia) : "sem teto", InpLimiarEntrada, InpRiscoMaxPct);
+  }
+
+//+------------------------------------------------------------------+
 //| Abre a posicao decidida; false = nao executada                   |
 //+------------------------------------------------------------------+
 bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
@@ -292,17 +333,36 @@ bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
    double vmax  = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
    if(passo <= 0.0)
       return false;
-   lote = MathFloor(lote / passo + 1e-9) * passo;   // para baixo; nunca forca o minimo
+   lote = MathFloor(lote / passo + 1e-9) * passo;   // para baixo
    if(vmax > 0.0 && lote > vmax)
       lote = MathFloor(vmax / passo + 1e-9) * passo;
    int dig_lote = (int)MathMax(0.0, MathCeil(-MathLog10(passo) - 1e-9));
    lote = NormalizeDouble(lote, dig_lote);
-   if(lote < vmin || lote <= 0.0)
+   if(lote < vmin)
      {
+      // conta pequena: o lote pelo risco fica abaixo do minimo da corretora. Usa o minimo so se o
+      // risco nele (ate o SL) cabe no teto InpRiscoMaxPct do saldo; senao nao abre
+      double risco_min = vmin * dist_sl / _Point * vp;
+      double teto      = saldo * InpRiscoMaxPct / 100.0;
+      if(risco_min > teto)
+        {
+         // sempre registra; no Testador no maximo 1 linha por dia (logs de GB)
+         long hoje = (long)TimeCurrent() / 86400;
+         if(!g_tester || hoje != g_dia_log_risco)
+           {
+            g_dia_log_risco = hoje;
+            PrintFormat("QLEARN nao abre: risco no lote minimo %.2f > teto %.2f (lote minimo %.4f, saldo %.2f, InpRiscoMaxPct %.2f%%)",
+                        risco_min, teto, vmin, saldo, InpRiscoMaxPct);
+           }
+         return false;
+        }
+      lote = NormalizeDouble(vmin, dig_lote);
       if(!g_tester || InpLogDetalhado)
-         PrintFormat("QLEARN nao abre: lote %.4f abaixo do minimo %.4f (saldo %.2f)", lote, vmin, saldo);
-      return false;
+         PrintFormat("QLEARN lote minimo: risco %.2f (%.2f%% do saldo)", risco_min,
+                     (saldo > 0.0) ? risco_min / saldo * 100.0 : 0.0);
      }
+   if(lote <= 0.0)
+      return false;
 
    bool ok;
    if(acao == QL_COMPRAR)
@@ -407,6 +467,9 @@ void QlPainel(const QlDecisao &d, const bool tem_decisao)
    txt += StringFormat("epsilon: %.4f   episodios backtest %.0f / demo %.0f\n",
                        st.epsilon, st.episodios_backtest, st.episodios_demo);
    txt += StringFormat("pausa: %s\n", (st.pausado >= 0.5) ? "SIM (" + QlNomeMotivoPausa((int)st.motivo) + ")" : "nao");
+   txt += StringFormat("limiar de entrada: %.4f   teto por dia: %s   risco max. no lote minimo: %.2f%%\n",
+                       InpLimiarEntrada, (InpMaxTradesDia > 0) ? IntegerToString(InpMaxTradesDia) : "sem teto",
+                       InpRiscoMaxPct);
    if(g_ult_aviso != "")
       txt += "aviso: " + g_ult_aviso + "\n";
    if(g_amb == QL_AMB_REAL)
@@ -429,6 +492,21 @@ int OnInit()
      {
       Print("QLEARN: a conta precisa ser HEDGING (netting nao e suportado)");
       return INIT_FAILED;
+     }
+   if(InpMaxTradesDia < 0)
+     {
+      PrintFormat("QLEARN: InpMaxTradesDia invalido (%d); use 0 (sem teto) ou mais", InpMaxTradesDia);
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   if(!MathIsValidNumber(InpRiscoMaxPct) || InpRiscoMaxPct <= 0.0 || InpRiscoMaxPct > 100.0)
+     {
+      PrintFormat("QLEARN: InpRiscoMaxPct invalido (%.4f); use mais que 0 e ate 100", InpRiscoMaxPct);
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   if(!MathIsValidNumber(InpLimiarEntrada))
+     {
+      Print("QLEARN: InpLimiarEntrada invalido (nao e numero)");
+      return INIT_PARAMETERS_INCORRECT;
      }
    g_tester = MQLInfoInteger(MQL_TESTER) != 0;
    g_painel = !g_tester || MQLInfoInteger(MQL_VISUAL_MODE) != 0;
@@ -533,6 +611,10 @@ int OnInit()
       PrintFormat("QLEARN posicao reencontrada: ticket=%I64u %s volume=%.2f risco_pts=%.1f%s",
                   g_ticket, (QlLado() == QL_COMPRADO) ? "compra" : "venda", g_volume, g_risco_pts,
                   (g_risco_pts > 0.0) ? "" : " (sem SL: recompensa sera 0)");
+
+   // teto diario apos reinicio: so quando esta instancia opera (fora da otimizacao)
+   if(g_amb != QL_AMB_OTIMIZACAO && !g_sem_trava)
+      QlInformarTradesHoje();
 
    g_barra = iTime(_Symbol, _Period, 0);   // decide so a partir da proxima barra nova
    g_barra_fech = g_barra;

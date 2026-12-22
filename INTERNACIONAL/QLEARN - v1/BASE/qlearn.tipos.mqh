@@ -4,7 +4,7 @@
 //+------------------------------------------------------------------+
 //| Structs so com double (sem padding): a ordem dos campos e o      |
 //| contrato com as structs #[repr(C)] do Rust. QlConfig repete a    |
-//| ordem de cerebro/src/config.rs (67 valores).                     |
+//| ordem de cerebro/src/config.rs (69 valores).                     |
 //| Separado de qlearn.cerebro.mqh para o exportador e o EA vazio    |
 //| usarem inputs e indicadores sem depender da DLL.                 |
 //| Codigos: >= 0 ok (ql_abrir: handle > 0); -1 argumento invalido;  |
@@ -39,7 +39,7 @@
 #define QL_COMPRADO    1
 #define QL_VENDIDO     2
 
-#define QL_N_CAMPOS 67
+#define QL_N_CAMPOS 69
 
 struct QlConfig
   {
@@ -87,9 +87,12 @@ struct QlConfig
    double            mult_lote[10];
    // 66
    double            pausa_aprender;
+   // 67-68 (fora do hash)
+   double            limiar_entrada;  // folga minima de Q(entrar) sobre Q(manter) (pode ser negativa)
+   double            max_trades_dia;  // maximo de entradas por dia; 0 = sem teto
   };
 
-// os 67 valores da QlConfig na ordem da memoria (= Config::para_vec do Rust)
+// os 69 valores da QlConfig na ordem da memoria (= Config::para_vec do Rust)
 struct QlConfigVetor
   {
    double            v[QL_N_CAMPOS];
@@ -107,6 +110,7 @@ struct QlObs
    double            rsi;
    double            bb_sup;
    double            bb_inf;
+   double            dia;        // dias desde 1970 no horario do servidor: floor(tempo/86400)
   };
 
 // agente.rs: Decisao
@@ -143,12 +147,12 @@ struct QlStatus
 //+------------------------------------------------------------------+
 bool QlTamanhosOk()
   {
-   return sizeof(QlConfig) == QL_N_CAMPOS * 8 && sizeof(QlObs) == 9 * 8 &&
+   return sizeof(QlConfig) == QL_N_CAMPOS * 8 && sizeof(QlObs) == 10 * 8 &&
           sizeof(QlDecisao) == 10 * 8 && sizeof(QlStatus) == 9 * 8;
   }
 
 //+------------------------------------------------------------------+
-//| QlConfig -> 67 valores na ordem da memoria (a ordem da DLL)      |
+//| QlConfig -> 69 valores na ordem da memoria (a ordem da DLL)      |
 //+------------------------------------------------------------------+
 bool QlConfigParaVetor(const QlConfig &c, QlConfigVetor &saida)
   {

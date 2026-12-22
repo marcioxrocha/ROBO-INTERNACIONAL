@@ -29,6 +29,11 @@ input string      InpPastaPacote    = "";        // Pasta do pacote (REAL; "" = 
 input double      InpRiscoPct       = 1.0;       // Risco por trade (% do saldo ate o SL)
 input bool        InpLogDetalhado   = false;     // Log de decisao por barra (QLDEC)
 
+input group "Frequencia e lote minimo (fora do hash)"
+input double      InpLimiarEntrada  = 0.0;       // Folga minima Q(entrar) - Q(manter) para abrir (pode ser negativa)
+input int         InpMaxTradesDia   = 0;         // Maximo de entradas por dia (0 = sem teto)
+input double      InpRiscoMaxPct    = 3.0;       // Lote minimo so se o risco nele <= este % do saldo
+
 input group "Indicadores e regimes (entram no hash)"
 input int         InpEmaRapida      = 20;        // EMA rapida
 input int         InpEmaLenta       = 50;        // EMA lenta
@@ -197,6 +202,10 @@ void QlPreencherConfig(QlConfig &c)
    c.mult_lote[9] = InpLote_Transicao;
 
    c.pausa_aprender = InpPausaAprender ? 1.0 : 0.0;
+
+   // 67-68 (fora do hash); InpRiscoMaxPct e so da EA (nao entra na Config)
+   c.limiar_entrada = InpLimiarEntrada;
+   c.max_trades_dia = (double)InpMaxTradesDia;
   }
 
 #endif

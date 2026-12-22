@@ -6,7 +6,7 @@
 //! - Toda falha grava uma mensagem em português no último erro (`ql_ultimo_erro`).
 //!
 //! Códigos: ≥ 0 ok (em `ql_abrir`, o handle > 0); −1 argumento inválido (nulo, ambiente fora de
-//! 0..=4, lado fora de 0..=2, handle inexistente, chave inválida); −2 hash de configuração
+//! 0..=4, lado fora de 0..=2, handle inexistente, chave inválida, contagem negativa); −2 hash de configuração
 //! diferente; −3 sem aprendizado; −4 arquivo corrompido; −5 panic; −6 E/S ou trava.
 
 use crate::agente::{self, Agente, Ambiente, Decisao, ErroAgente, Status};
@@ -222,6 +222,21 @@ pub extern "C" fn ql_acao_nao_executada(h: i32) -> i32 {
     })
 }
 
+/// Entradas já feitas no dia `dia` (dias desde 1970 no horário do servidor), contadas pela EA no
+/// histórico ao iniciar: o teto diário continua valendo depois de um reinício. `n < 0` → −1.
+#[no_mangle]
+pub extern "C" fn ql_definir_trades_hoje(h: i32, dia: i64, n: i32) -> i32 {
+    proteger("ql_definir_trades_hoje", || {
+        if n < 0 {
+            return Err(argumento(format!("n negativo: {}", n)));
+        }
+        let mut m = travar(&AGENTES);
+        let ag = m.get_mut(&h).ok_or_else(|| handle_invalido(h))?;
+        ag.definir_trades_hoje(dia, n as u32);
+        Ok(OK)
+    })
+}
+
 /// # Safety
 /// `saida` nulo ou apontando para uma struct só de `f64` do tamanho de `Status`.
 #[no_mangle]
@@ -387,6 +402,38 @@ mod testes {
             assert_eq!(ql_fechar(h), -1);
         }
         assert!(ultimo_erro().contains("handle"));
+    }
+
+    #[test]
+    fn obs_tem_10_f64() {
+        assert_eq!(std::mem::size_of::<Obs>(), 10 * 8);
+    }
+
+    #[test]
+    fn definir_trades_hoje_handle_invalido() {
+        let _g = serial();
+        for h in [0, -3, 987_654] {
+            assert_eq!(ql_definir_trades_hoje(h, 20000, 1), -1);
+        }
+        assert!(ultimo_erro().contains("handle"));
+    }
+
+    #[test]
+    fn definir_trades_hoje_n_negativo_e_teto() {
+        let _g = serial();
+        let p = base("trades_hoje");
+        let c = Config { limiar_entrada: -1.0e9, max_trades_dia: 2.0, ..Config::default() };
+        let h = abrir(&p, 1, &c);
+        assert!(h > 0, "handle {} ({})", h, ultimo_erro());
+        assert_eq!(ql_definir_trades_hoje(h, 20000, -1), -1);
+        assert!(ultimo_erro().contains("negativo"));
+        assert_eq!(ql_definir_trades_hoje(h, 20000, 2), 0);
+        // teto já atingido no dia: decide manter
+        let mut d = Decisao::default();
+        assert_eq!(unsafe { ql_decidir(h, &obs_valida(), 0, &mut d) }, 0);
+        assert_eq!(d.acao, 0.0, "teto do dia atingido -> manter");
+        assert_eq!(ql_fechar(h), 0);
+        let _ = std::fs::remove_dir_all(&p);
     }
 
     #[test]

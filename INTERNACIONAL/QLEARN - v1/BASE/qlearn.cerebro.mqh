@@ -16,6 +16,7 @@ int ql_abrir(string pasta_dados, string pasta_pacote, string chave, int ambiente
 int ql_decidir(int h, QlObs &obs, int lado, QlDecisao &saida);
 int ql_trade_fechado(int h, double resultado_pts, double risco_pts, double dinheiro, double saldo, long tempo);
 int ql_acao_nao_executada(int h);
+int ql_definir_trades_hoje(int h, long dia, int n);
 int ql_status(int h, QlStatus &saida);
 int ql_fechar(int h);
 int ql_ultimo_erro(ushort &buf[], int cap);
