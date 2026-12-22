@@ -75,27 +75,32 @@ nos dois lados. Depois compara a decisão de cada barra.
 
 | Teste | Mesmo estado de mercado | Mesma posição | Mesma ação |
 |---|---|---|---|
-| Tabela treinada, ε = 0 (como no real) | **100,00%** | 100,00% | **100,00%** |
-| Ações ao acaso (ε = 1), até a conta do Testador encolher (até 31/01/2025, 2.972 barras) | 100,00% | 93,84% | 94,75% |
-| Ações ao acaso (ε = 1), semestre inteiro | 100,00% | 65,33% | 71,07% |
+| Tabela treinada, ε = 0 (como no real), semestre | **100,00%** | 100,00% | **100,00%** |
+| Ações ao acaso (ε = 1), depósito US$ 1 milhão, 01/01 a 07/02/2025 (3.643 barras, ~1.400 trades) | 100,00% | 99,95% | **99,95%** |
+| Ações ao acaso (ε = 1), depósito US$ 1 milhão, semestre inteiro | 100,00% | 75,09% | 79,30% |
+| Ações ao acaso (ε = 1), depósito US$ 10 mil, semestre inteiro | 100,00% | 65,33% | 71,07% |
 
 - **Com a tabela treinada (o caso real): 100% de decisões iguais.** O resultado é fácil de bater,
   porque a decisão foi "manter" em todas as barras. O que ele prova de fato é que o estado de mercado
   (regime + faixa de RSI) calculado pelo treinador é **idêntico** ao do robô em 100% das barras. Os
   indicadores exportados são os mesmos do gráfico.
-- **Com ações ao acaso** (para forçar muitos trades), a comparação mostra o seguinte:
-  - Até 10/01/2025 tudo bateu 100%: as mesmas entradas e as mesmas saídas por SL/TP, barra a barra.
-  - Sempre que os dois estavam na mesma posição, a ação foi igual em 100% das barras.
-  - As diferenças vêm de dois casos em que o Testador é **mais realista** que o treinador:
-    1. **Lote abaixo do mínimo.** O treinador não controla dinheiro. No Testador a conta caiu de
-       US$ 10.000 para US$ 368 em janeiro (ações ao acaso). Daí o lote calculado ficou abaixo de
-       0,01 e a ordem não saiu. A primeira divergência, em 10/01 17:15, foi isso: regime caos, lote
-       ×0,3.
-    2. **"Invalid stops".** Quando a distância do stop é menor que o spread, a corretora recusa a
-       ordem (98 vezes no semestre). O treinador abre o trade e o fecha no stop logo em seguida.
-
-  Isso explica por que o semestre inteiro dá 71%. Foram 1.393 trades no Testador contra 6.774 no
-  treinador: a conta do Testador parou de ter dinheiro para o lote mínimo.
+- **Com ações ao acaso** (para forçar muitos trades), o resultado é **99,95% de decisões iguais**
+  enquanto a conta do Testador tinha dinheiro para o lote mínimo. Foram cerca de 1.400 trades com as
+  mesmas entradas e as mesmas saídas por SL/TP, barra a barra. Só 2 barras divergiram, as duas por
+  execução no início da barra:
+  1. **26/01 00:30.** O preço abriu a barra já além do stop. O Testador sai no primeiro tick, antes
+     de o robô decidir; o treinador só confere o stop depois de decidir.
+  2. **01/02 10:30.** Aos sábados o histórico da XM tem um buraco de 10:05 a 10:34, sem nenhuma barra.
+     O primeiro tick depois do buraco bateu o alvo no Testador antes da decisão.
+- Sempre que os dois estavam na mesma posição, a ação foi igual em **100%** das barras do semestre.
+- No semestre inteiro a taxa cai (79% com US$ 1 milhão; 71% com US$ 10 mil) por causa de dinheiro, que
+  o treinador não simula. Comprando e vendendo ao acaso com 1% de risco, o spread consome a conta
+  (US$ 1 milhão viraram US$ 22 mil em janeiro e US$ 800 em fevereiro). Com a conta pequena, o lote
+  calculado fica abaixo de 0,01 e o Testador não abre a ordem; o treinador abre. Das 2.588 vezes em que
+  as posições se separaram, 2.585 foram entradas que o Testador não executou. Também houve cerca de 97
+  recusas "invalid stops", quando a distância do stop é menor que o spread: a corretora recusa, e o
+  treinador abre e sai no stop.
+- Em todos esses casos o Testador é o **mais realista**.
 
 ## 5. Ciclo honesto: aprende num período, avalia em outro
 
@@ -161,6 +166,11 @@ Caminhos possíveis (a decidir com você, nada foi mudado):
 - Treinar só de 2021 em diante.
 - Usar um tempo gráfico maior (H1), onde o ATR é maior em relação ao spread.
 - Usar SL/TP maiores (InpKSl/InpKTp).
+- Rever a exploração. O ε cai a cada trade fechado: com o decaimento de 0,995, ele chega ao mínimo de
+  0,05 depois de cerca de 460 trades, ainda na primeira passada. Na prática o treino todo explorou só
+  5% das vezes, e `InpEpsIni`/`InpEpsDecai` quase não tiveram efeito. Mesmo assim, entrar foi testado
+  cerca de 347 mil vezes, e o resultado médio de entrar ficou negativo. A conclusão de "sem vantagem
+  depois do spread" não muda.
 
 ## 7. Onde está o aprendizado
 
@@ -197,6 +207,12 @@ Caminhos possíveis (a decidir com você, nada foi mudado):
    então haverá algumas entradas de exploração.
 
 **Conta real (simulada)**
+
+> **Atenção: não existe "real simulado" na demo.** O robô só entra no modo REAL numa conta real de
+> verdade. O passo 1 é seguro, porque o robô se recusa a iniciar. Nos passos 2 e 3 ele fica ligado em
+> dinheiro de verdade. Use a conta real com o menor saldo possível e `InpRiscoPct` baixo, e tire o
+> robô do gráfico assim que a linha de início (ou o aviso de releitura) aparecer no log. Com a tabela
+> atual ele quase não opera, mas não conte com isso.
 
 1. Num gráfico de conta real, com `InpPastaPacote` apontando para uma pasta **vazia**, o robô deve
    **recusar** no início. O log mostra `ql_abrir falhou ... REAL` e o robô sai do gráfico.
@@ -241,7 +257,7 @@ usam os valores padrão do robô.
 | `exp_aprender`, `exp_paridade`, `exp_avaliar` | exportação |
 | `ql_confere` | uma semana em Avaliar, para conferir que a tabela carrega |
 | `ql_aprender_hist` | Testador APRENDER 2017–2024 |
-| `ql_paridade`, `ql_paridade_eps1` | paridade |
+| `ql_paridade`, `ql_paridade_eps1`, `ql_paridade_eps1_1m` | paridade |
 | `vel_vazio`, `vel_qlearn` | velocidade |
 | `ciclo_tabela`, `ciclo_aleatorio`, `ciclo_aleatorio_sempausa` | ciclo honesto |
 
