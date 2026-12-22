@@ -17,6 +17,9 @@ pub struct Obs {
     pub bb_inf: f64,
 }
 
+/// Regime "caos": entradas so com folga `margem_caos` sobre manter.
+pub const REGIME_CAOS: u8 = 8;
+
 pub const NOMES_REGIME: [&str; 10] = [
     "alta calma", "alta normal", "alta volatil", "baixa calma", "baixa normal",
     "baixa volatil", "lateral calmo", "lateral volatil", "caos", "transicao",
@@ -48,7 +51,7 @@ pub fn regime(o: &Obs, c: &Config) -> u8 {
     } else if o.adx < c.adx_lateral {
         if razao <= c.vol_volatil { return 6; }
         if razao <= c.vol_caos && o.bb_inf <= o.fechamento && o.fechamento <= o.bb_sup { return 7; }
-        return 8;
+        return REGIME_CAOS;
     }
     9
 }

@@ -57,6 +57,7 @@ pub fn serializar(e: &EstadoFonte) -> Vec<u8> {
     b.extend_from_slice(&e.rng.0.to_le_bytes());
     b.push(e.pausado as u8);
     b.push(e.motivo_pausa);
+    b.extend_from_slice(&e.trades_desde_liberacao.to_le_bytes());
     let nlog = e.log.len().min(u16::MAX as usize);
     b.extend_from_slice(&(nlog as u16).to_le_bytes());
     for t in &e.log[..nlog] {
@@ -165,6 +166,7 @@ pub fn desserializar(b: &[u8]) -> Result<EstadoFonte, ErroArq> {
     let rng = Rng(r.u64()?);
     let pausado = r.u8()? != 0;
     let motivo_pausa = r.u8()?;
+    let trades_desde_liberacao = r.u32()?;
     let nlog = r.u16()? as usize;
     let mut log = Vec::with_capacity(nlog.min(LOG_MAX));
     for _ in 0..nlog {
@@ -188,6 +190,7 @@ pub fn desserializar(b: &[u8]) -> Result<EstadoFonte, ErroArq> {
         rng,
         pausado,
         motivo_pausa,
+        trades_desde_liberacao,
         log,
     })
 }
@@ -292,6 +295,8 @@ mod testes {
         for i in 0..5 {
             e.registrar(tl(i));
         }
+        assert_eq!(e.trades_desde_liberacao, 5);
+        e.trades_desde_liberacao = 3;
         e
     }
 

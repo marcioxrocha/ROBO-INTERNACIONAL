@@ -4,8 +4,8 @@
 //! | Amb        | decide por            | ε                         | aprende em | grava    | pausa              |
 //! |------------|-----------------------|---------------------------|------------|----------|--------------------|
 //! | Otimizacao | backtest (só leitura) | 0                         | —          | nada     | nunca              |
-//! | Aprender   | backtest              | eps_ini, offline+online   | backtest   | backtest | se `pausa_aprender`|
-//! | Treino     | backtest              | eps_ini, offline+online   | backtest   | backtest | se `pausa_aprender`|
+//! | Aprender   | backtest              | eps_ini, offline+online   | backtest   | fechar() | se `pausa_aprender`|
+//! | Treino     | backtest              | eps_ini, offline+online   | backtest   | salvar() | se `pausa_aprender`|
 //! | Avaliar    | backtest ou combinada | `eps_forcado` se ≥ 0      | —          | nada     | memória            |
 //! | Demo       | combinada             | eps_demo, online da demo  | demo       | demo     | se `pausa_ativa`   |
 //! | Real       | combinada do pacote   | 0                         | —          | real     | se `pausa_ativa`   |
@@ -17,7 +17,7 @@ use crate::pacote::{caminho_pacote, ler_pacote};
 use crate::pausa;
 use crate::politica::{epsilon, escolher, Rng};
 use crate::recompensa::recompensa;
-use crate::regime::{estado, regime, Obs};
+use crate::regime::{estado, regime, Obs, REGIME_CAOS};
 use crate::tabela::{combinar, max_valido, Tabela, MANTER};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -142,8 +142,9 @@ fn ler_somente(caminho: &Path, hash: u64) -> Result<Option<EstadoFonte>, ErroAge
     Ok(Some(e))
 }
 
-/// Trava (se livre) e lê a fonte que grava. Ausente → nova. Hash diferente → `.bak` (só com a
-/// trava) e nova, com `true` no terceiro campo. Arquivo corrompido → erro (não apaga treino).
+/// Trava (se livre) e lê a fonte que grava. Ausente → nova. Hash diferente → nova; com a trava,
+/// o antigo vai para `.bak` e o terceiro campo é `true` (sem trava nada é renomeado: `false`).
+/// Arquivo corrompido → erro (não apaga treino).
 fn abrir_gravavel(
     caminho: &Path,
     fonte: Fonte,
@@ -171,7 +172,8 @@ fn abrir_gravavel(
         }
         std::fs::rename(caminho, &bak).map_err(io)?;
     }
-    Ok((novo(), trava, true))
+    let renomeou = trava.is_some();
+    Ok((novo(), trava, renomeou))
 }
 
 pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente, c: Config) -> Result<Agente, ErroAgente> {
@@ -256,8 +258,10 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
     }
     if ligado(c.liberar_pausa) {
         if let Some(r) = ag.registro_mut() {
+            // o log fica (auditoria); a pausa passa a olhar só os trades depois daqui
             r.pausado = false;
             r.motivo_pausa = pausa::MOTIVO_NENHUM;
+            r.trades_desde_liberacao = 0;
         }
     }
     ag.refazer_combinada();
@@ -453,7 +457,7 @@ impl Agente {
         // 3. escolhe
         let mut rng = self.rng();
         let t = self.tabela_decisao();
-        let (a, exploracao) = escolher(t, lado, s, eps, reg == 8, self.c.margem_caos, &mut rng);
+        let (a, exploracao) = escolher(t, lado, s, eps, reg == REGIME_CAOS, self.c.margem_caos, &mut rng);
         let q = t.q[lado as usize][s as usize][a as usize];
         self.guardar_rng(rng);
         if self.aprende() {
@@ -477,7 +481,8 @@ impl Agente {
     }
 
     /// Trade fechado: guarda a recompensa para o próximo `decidir`, conta o episódio,
-    /// registra no log, reavalia a pausa e grava (se esta instância grava).
+    /// registra no log e reavalia a pausa. Grava na hora só em Demo e Real (se esta instância
+    /// grava); Aprender grava no `fechar()` e Treino quando o treinador chama `salvar()`.
     pub fn trade_fechado(&mut self, resultado_pts: f64, risco_pts: f64, dinheiro: f64, saldo: f64, tempo: i64) -> Result<(), ErroArq> {
         if self.amb == Ambiente::Otimizacao {
             return Ok(());
@@ -503,14 +508,18 @@ impl Agente {
             e.registrar(t);
             // pausa é pegajosa: só sai com `liberar_pausa`
             if pausa_ligada && !e.pausado {
-                let motivo = pausa::avaliar(&e.log, &c);
+                let n = (e.trades_desde_liberacao as usize).min(e.log.len());
+                let motivo = pausa::avaliar(&e.log[e.log.len() - n..], &c);
                 if motivo != pausa::MOTIVO_NENHUM {
                     e.pausado = true;
                     e.motivo_pausa = motivo;
                 }
             }
         }
-        self.salvar()
+        match amb {
+            Ambiente::Demo | Ambiente::Real => self.salvar(),
+            _ => Ok(()),
+        }
     }
 
     /// A ação decidida não foi executada (lote mínimo, recusa): o passo pendente vira "manter".
@@ -578,7 +587,7 @@ mod testes {
     use crate::pacote::{caminho_pacote, empacotar};
     use crate::pausa::MOTIVO_ACERTO;
     use crate::regime::estado;
-    use crate::tabela::{COMPRAR, MANTER, VENDER};
+    use crate::tabela::{COMPRAR, FECHAR, MANTER, VENDER};
     use std::time::Duration;
 
     const K: &str = "BTCUSD_M15_T";
@@ -730,6 +739,8 @@ mod testes {
         ag.decidir(&obs(12), 0);
         ag.decidir(&obs(55), 0);
         ag.trade_fechado(50.0, 100.0, 5.0, 1000.0, 10).unwrap();
+        assert_eq!(ag.status().episodios_backtest, 1.0);
+        ag.fechar().unwrap();
         let p = caminho_fonte(&d, K, Fonte::Backtest);
         assert!(p.exists());
         let e = ler(&p).unwrap();
@@ -739,7 +750,84 @@ mod testes {
         assert_eq!(e.log.len(), 1);
         assert_eq!(e.log[0].r_mult, 0.5);
         assert!((e.recompensa_acum - 0.5f64.sqrt()).abs() < 1e-12);
-        assert_eq!(ag.status().episodios_backtest, 1.0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn aprender_so_grava_ao_fechar() {
+        let d = pasta("aprender_fechar");
+        let p = caminho_fonte(&d, K, Fonte::Backtest);
+        let mut ag = abrir(&d, &d, K, Ambiente::Aprender, c0()).unwrap();
+        ag.decidir(&obs(37), 0);
+        ag.trade_fechado(50.0, 100.0, 5.0, 1000.0, 10).unwrap();
+        assert!(!p.exists());
+        ag.fechar().unwrap();
+        assert_eq!(ler(&p).unwrap().log.len(), 1);
+        // com arquivo existente: o trade não muda o disco até o fechar
+        let antes = bytes(&p);
+        let mut ag = abrir(&d, &d, K, Ambiente::Aprender, c0()).unwrap();
+        ag.decidir(&obs(37), 0);
+        ag.trade_fechado(-50.0, 100.0, -5.0, 995.0, 11).unwrap();
+        assert_eq!(bytes(&p), antes);
+        ag.fechar().unwrap();
+        let e = ler(&p).unwrap();
+        assert_eq!(e.log.len(), 2);
+        assert_eq!(e.episodios_online, 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn treino_grava_so_no_salvar() {
+        let d = pasta("treino_salvar");
+        let p = caminho_fonte(&d, K, Fonte::Backtest);
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c0()).unwrap();
+        ag.decidir(&obs(37), 0);
+        ag.trade_fechado(50.0, 100.0, 0.5, 0.0, 10).unwrap();
+        assert!(!p.exists());
+        ag.salvar().unwrap();
+        assert_eq!(ler(&p).unwrap().episodios_offline, 1);
+        let antes = bytes(&p);
+        ag.trade_fechado(50.0, 100.0, 0.5, 0.0, 11).unwrap();
+        assert_eq!(bytes(&p), antes);
+        ag.fechar().unwrap();
+        assert_eq!(ler(&p).unwrap().episodios_offline, 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn trava_ocupada_e_hash_diferente_sem_aviso_4() {
+        let d = pasta("trava_hash");
+        grava_fonte(&d, Fonte::Backtest, &Config { adx_tendencia: 26.0, ..c0() }, |e| e.episodios_online = 9);
+        let p = caminho_fonte(&d, K, Fonte::Backtest);
+        let antes = bytes(&p);
+        let _outra = crate::arquivo::travar(&p).unwrap();
+        let mut ag = abrir(&d, &d, K, Ambiente::Aprender, c0()).unwrap();
+        assert_eq!(ag.status().gravando, 0.0);
+        assert_eq!(ag.status().episodios_backtest, 0.0);
+        assert_eq!(ag.decidir(&obs(37), 0).aviso, 0.0);
+        ag.fechar().unwrap();
+        assert!(!com_sufixo(&p, ".bak").exists());
+        assert_eq!(bytes(&p), antes);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn aprende_com_troca_de_lado() {
+        let d = pasta("troca_lado");
+        grava_fonte(&d, Fonte::Backtest, &c0(), |e| {
+            e.tabela.q[0][37][COMPRAR as usize] = 5.0;
+            e.tabela.q[1][12][FECHAR as usize] = 0.6;
+            e.tabela.q[1][12][MANTER as usize] = 0.2;
+            // lado 0 no estado 12 teria max 9: não pode ser usado
+            e.tabela.q[0][12][VENDER as usize] = 9.0;
+        });
+        let mut ag = abrir(&d, &d, K, Ambiente::Aprender, c0()).unwrap();
+        assert_eq!(ag.decidir(&obs(37), 0).acao, COMPRAR as f64);
+        ag.decidir(&obs(12), 1);
+        let t = &bt(&ag).tabela;
+        let esperado = 5.0 + 0.1 * (0.0 + 0.95 * 0.6 - 5.0);
+        assert!((t.q[0][37][COMPRAR as usize] - esperado).abs() < 1e-12);
+        assert_eq!(t.n[0][37][COMPRAR as usize], 1);
         ag.fechar().unwrap();
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -1028,6 +1116,28 @@ mod testes {
     }
 
     #[test]
+    fn real_usa_demo_do_pacote() {
+        let d = pasta("real_demo_pacote");
+        grava_fonte(&d, Fonte::Backtest, &c0(), |e| {
+            e.tabela.q[0][37][COMPRAR as usize] = 1.0;
+            e.tabela.n[0][37][COMPRAR as usize] = 1;
+        });
+        grava_fonte(&d, Fonte::Demo, &c0(), |e| {
+            e.tabela.q[0][37][VENDER as usize] = 3.0;
+            e.tabela.n[0][37][VENDER as usize] = 10;
+        });
+        empacotar(&d, K, &d.join("pk"), 1).unwrap();
+        let mut ag = abrir(&d, &d.join("pk"), K, Ambiente::Real, c0()).unwrap();
+        // combinada: comprar = 1; vender = (0 + 3·10·3)/(0 + 3·10) = 3
+        let dec = ag.decidir(&obs(37), 0);
+        assert_eq!(dec.acao, VENDER as f64);
+        assert_eq!(dec.q_escolhida, 3.0);
+        assert_eq!(ag.status().episodios_demo, 0.0);
+        ag.fechar().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn real_pacote_invalido_ou_hash_diferente_falha() {
         let d = pasta("real_invalido");
         let pk = monta_pacote(&d, 0, 1.0, 0.0);
@@ -1185,6 +1295,41 @@ mod testes {
         let e = ler(&caminho_fonte(&d, K, Fonte::Demo)).unwrap();
         assert!(!e.pausado);
         assert_eq!(e.motivo_pausa, 0);
+        assert_eq!(e.trades_desde_liberacao, 0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn liberar_pausa_dura() {
+        let d = pasta("liberar_dura");
+        grava_fonte(&d, Fonte::Backtest, &c0(), |e| {
+            e.tabela.q[0][37][1] = 1.0;
+            e.tabela.n[0][37][1] = 1;
+        });
+        let mut ag = abrir(&d, &d, K, Ambiente::Demo, c0()).unwrap();
+        for i in 0..25 {
+            ag.trade_fechado(-100.0, 100.0, -10.0, 1000.0, i).unwrap();
+        }
+        assert_eq!(ag.status().pausado, 1.0);
+        ag.fechar().unwrap();
+        let mut ag = abrir(&d, &d, K, Ambiente::Demo, Config { liberar_pausa: 1.0, ..c0() }).unwrap();
+        ag.trade_fechado(-100.0, 100.0, -10.0, 1000.0, 100).unwrap();
+        assert_eq!(ag.status().pausado, 0.0);
+        let dec = ag.decidir(&obs(37), 0);
+        assert_eq!((dec.acao, dec.aviso), (COMPRAR as f64, 0.0));
+        let e = ler(&caminho_fonte(&d, K, Fonte::Demo)).unwrap();
+        assert!(!e.pausado);
+        assert_eq!(e.log.len(), 26); // o log antigo fica para auditoria
+        assert_eq!(e.trades_desde_liberacao, 1);
+        // a pausa volta quando os trades depois da liberação justificarem (min_trades_pausa = 20)
+        for i in 1..19 {
+            ag.trade_fechado(-100.0, 100.0, -10.0, 1000.0, 100 + i).unwrap();
+        }
+        assert_eq!(ag.status().pausado, 0.0);
+        ag.trade_fechado(-100.0, 100.0, -10.0, 1000.0, 200).unwrap();
+        let st = ag.status();
+        assert_eq!((st.pausado, st.motivo), (1.0, MOTIVO_ACERTO as f64));
+        ag.fechar().unwrap();
         let _ = std::fs::remove_dir_all(&d);
     }
 

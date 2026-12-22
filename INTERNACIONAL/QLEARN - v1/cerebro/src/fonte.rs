@@ -44,6 +44,8 @@ pub struct EstadoFonte {
     pub rng: Rng,
     pub pausado: bool,
     pub motivo_pausa: u8,
+    /// Trades registrados desde a ultima liberacao da pausa (a pausa so olha estes).
+    pub trades_desde_liberacao: u32,
     pub log: Vec<TradeLog>,
 }
 
@@ -61,15 +63,18 @@ impl EstadoFonte {
             rng: Rng(semente),
             pausado: false,
             motivo_pausa: 0,
+            trades_desde_liberacao: 0,
             log: Vec::new(),
         }
     }
 
     /// Acrescenta ao log; mantem no maximo `LOG_MAX`, descartando o mais antigo.
+    /// Conta o trade em `trades_desde_liberacao` (saturando).
     pub fn registrar(&mut self, t: TradeLog) {
         if self.log.len() >= LOG_MAX {
             self.log.remove(0);
         }
         self.log.push(t);
+        self.trades_desde_liberacao = self.trades_desde_liberacao.saturating_add(1);
     }
 }
