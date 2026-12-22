@@ -20,10 +20,13 @@ da cópia portátil (`C:\tmp\xm2`), ticks reais, conta de **US$ 300**.
   de 1,24 (2 a 3 trades/dia) a 1,49 (0,3 a 0,5 trade/dia). Quanto menos trades por dia, maior o PF.
 - **No período novo (2025–2026), ainda sem custo, essa vantagem quase some:** PF entre 0,96 e 1,07.
   A única faixa que fica acima de 1 é a de **0,3 a 0,5 trade/dia (PF 1,07)**, e mesmo ela fica longe de
-  um PF que valha a pena. Nenhuma faixa chegou a 1,2.
+  um PF que valha a pena. Nenhum dos 4 cenários escolhidos chegou a 1,2.
+- Alguns cenários chegaram a PF ~1,25 sem custo em 2025–2026, mas eles não teriam como ser escolhidos
+  (no aprendizado não eram os melhores: o melhor deles tinha PF 1,33 contra 1,49 do escolhido) e, mesmo o melhor deles (stop 0,8 / alvo 3,0 / teto 2), dá PF
+  0,65 com custo.
 - **Com o spread real, todas perdem:** PF entre 0,53 e 0,69. Entre os 1.073 cenários que operam de 0,3
-  a 3 vezes por dia, nenhum passou de PF 0,82 com custo em 2025–2026 (nem os que foram mal no
-  aprendizado). Mesmo abaixo de 0,3/dia, nenhum cenário com 100 trades ou mais chegou a PF 1 com custo.
+  a 3 vezes por dia, o melhor ficou em PF 0,82 com custo em 2025–2026 (contando até os que foram mal
+  no aprendizado). Mesmo abaixo de 0,3/dia, nenhum cenário com 100 trades ou mais chegou a PF 1 com custo.
 - **No Testador com US$ 300**, os dois finalistas perderam e a pausa de segurança desligou os dois em
   poucas semanas (US$ −28,97 e US$ −8,30). Sem a pausa, perderiam US$ 94 e US$ 152 em dois anos.
 - **O robô NÃO vai para conta real.** Esta etapa mostra quantas operações por dia são possíveis, não
@@ -53,7 +56,7 @@ na XM não abria no fim de semana); na avaliação e no Testador, 2025–2026 te
 
 ## 2. Os finalistas no Testador (US$ 300, 01/01/2025 a 18/12/2026)
 
-Como nenhuma faixa chegou a PF 1,2 sem custo em 2025–2026, os finalistas foram as **2 faixas de maior PF
+Como nenhum dos 4 cenários escolhidos chegou a PF 1,2 sem custo em 2025–2026, os finalistas foram as **2 faixas de maior PF
 sem custo na avaliação**: 0,3–0,5/dia (PF 1,07) e 0,5–1/dia (PF 0,99). Cada um foi treinado de novo
 (50 passadas, sem spread) numa chave própria e a tabela nova repetiu exatamente os números da varredura.
 
