@@ -57,8 +57,10 @@ foreach ($cfg in $Lista) {
 
   $cab = "== $cfg | $([math]::Round(((Get-Date) - $ini).TotalMinutes, 1)) min"
   $novas  = Read-Novo $antes
-  $trades = @($novas | Where-Object { $_ -match 'QLEARN trade' })
-  $dec    = @($novas | Where-Object { $_ -match 'QLDEC ' })
+  # o log do Testador (Tester\logs) repete as linhas do agente com 'Core NN': conta so as do agente
+  $agente = @($novas | Where-Object { $_ -notmatch "`tCore \d+`t" })
+  $trades = @($agente | Where-Object { $_ -match 'QLEARN trade' })
+  $dec    = @($agente | Where-Object { $_ -match 'QLDEC ' })
   # uma linha por trade: mostra a contagem e as 3 primeiras; o resto (init, erros, saldo) inteiro
   $sel = @("($($trades.Count) linhas 'QLEARN trade', $($dec.Count) linhas QLDEC; 3 primeiras trades:)") +
          @($trades | Select-Object -First 3) +
