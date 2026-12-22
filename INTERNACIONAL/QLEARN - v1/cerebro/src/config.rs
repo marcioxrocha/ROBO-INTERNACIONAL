@@ -66,8 +66,8 @@ pub struct Config {
     /// Máximo de entradas por dia; 0 = sem teto.
     pub max_trades_dia: f64,
     // 69 (fora do hash)
-    /// Mínimo de visitas da célula (sem posição, estado, ação) para uma entrada por exploração
-    /// da tabela; `< 0,5` = sem regra.
+    /// Mínimo de visitas da célula (sem posição, estado, ação) para uma entrada escolhida pela
+    /// tabela (não vale para entradas por exploração); `< 0,5` = sem regra.
     pub min_visitas: f64,
 }
 
