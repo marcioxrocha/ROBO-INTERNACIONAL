@@ -3,10 +3,10 @@
 //|                                  Copyright 2025, MetaQuotes Ltd. |
 //|                                             https://www.mql5.com |
 //+------------------------------------------------------------------+
-#property version   "26.2026.12.07"
+#property version   "26.2026.12.17"
 
-#include "./../../BASE/types.mqh";
-#include "./../../BASE/base.bot.mqh";
+#include "./../BASE/types.mqh";
+#include "./../BASE/base.bot.mqh";
 #include "filtro_externo.mqh";
 
 //=============================================================================
@@ -549,10 +549,18 @@ double OnTester() {
    if(dd_abs < 0) dd_abs = 0;
    if(loss < 0) loss = 0;
 
-   double score = (lucro         * 1000000)          +
-                  (dd_abs        * 100000)           +
-                  (gainFac       * 1000)             +
-                  (trades        * 1)                +
+   double score = (lucro         * 10000)          +
+                  (recovery      * 100)            -
+                  (dd_abs        * 10000)          -
+                  (balac_min     * 100)            -
+                  (equity_min    * 100)            -
+                  (closs         * 1)              -
+                  (loss          * 1)              +
+                  (gainFac       * 1000)           +
+                  (avgGainValue  * 10)             +
+                  (cgainVScloss  * 1)              +
+                  (winRate       * 1)              +
+                  (trades        * 100)            +
                   sharpe;
 
    return score;

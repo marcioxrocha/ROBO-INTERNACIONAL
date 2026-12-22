@@ -300,6 +300,7 @@ void CheckMainEntrySignal()
          {
             g_cntOrderFail++;
             Print("ERRO Buy INIT: ", trade.ResultRetcode(), " - ", trade.ResultRetcodeDescription());
+            EncerraTesteSemMargem();
          }
       }
       return;
@@ -324,6 +325,7 @@ void CheckMainEntrySignal()
          {
             g_cntOrderFail++;
             Print("ERRO Sell INIT: ", trade.ResultRetcode(), " - ", trade.ResultRetcodeDescription());
+            EncerraTesteSemMargem();
          }
       }
    }
@@ -621,7 +623,7 @@ void CloseAllPositions(string reason)
 
 void CloseAllOrders()
 {
-   Print("Encerrando todas as orders pendente");
+   int canceladas = 0;   // so registra quando cancela: esta funcao roda a cada tick e enchia o log
    for(int i = OrdersTotal() - 1; i >= 0; i--)
    {
       ulong ticket = OrderGetTicket(i);
@@ -629,7 +631,22 @@ void CloseAllOrders()
       if(OrderGetString(ORDER_SYMBOL) != _Symbol) continue;
       if(OrderGetInteger(ORDER_MAGIC) != InpMagicNumber) continue;
 
-      trade.OrderDelete(ticket);
+      if(trade.OrderDelete(ticket)) canceladas++;
+   }
+   if(canceladas > 0) Print("Ordens pendentes canceladas: ", canceladas);
+}
+
+//+------------------------------------------------------------------+
+//| Conta zerada e sem margem no testador: nao ha mais como operar,  |
+//| encerra o teste em vez de repetir o erro a cada tick (igual ao   |
+//| OROBORUS v1 do terminal da B3)                                   |
+//+------------------------------------------------------------------+
+void EncerraTesteSemMargem()
+{
+   if(MQLInfoInteger(MQL_TESTER) && trade.ResultRetcode() == TRADE_RETCODE_NO_MONEY && PositionsTotal() == 0)
+   {
+      Print("Teste encerrado: sem margem para abrir o lote inicial.");
+      TesterStop();
    }
 }
 

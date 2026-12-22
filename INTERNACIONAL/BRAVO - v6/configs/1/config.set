@@ -1,0 +1,57 @@
+; saved on 2026.11.28 16:31:37
+; this file contains input parameters for testing/optimizing BRAVO expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; --- Dados do bot ---
+InpTimeFrame=1||1||0||15||Y
+InpMagicNumber=206||20261018||1||20261019||N
+InpOrderComment=BRAVO_v6
+nmAtivo=
+; --- Gestao Financeira ---
+InpMaxFinancialRisk=75||50.0||25.0||200.0||Y
+InpValorPonto=0.2||0.20||0.01||0.20||N
+InpCustoPorContrato=0.51||0.51||0.01||0.51||N
+InpMaxContratos=2||5||1||15||N
+InpCustoNoRisco=true||false||0||true||Y
+; --- Absorcao ---
+InpAbsVolMult=1.3||1.2||0.1||3.5||Y
+InpAbsCorpoMult=0.60||0.1||0.05||0.6||Y
+InpAbsMediaBarras=60||10||5||60||Y
+InpCLVMin=0.00||0.0||0.05||0.8||Y
+InpAbsExtremoN=0||0||10||80||Y
+InpAbsExtremoATR=0.55||0.05||0.05||0.8||Y
+InpCooldownMin=0||0||15||120||Y
+InpDirModo=0||0||1||1||Y
+; --- Entradas / Saidas ---
+InpBuy=75||30.0||3.0||300.0||Y
+InpSell=90||30.0||3.0||300.0||Y
+InpStopATRMult=0.5||0.5||0.1||3.5||Y
+InpATRPeriodo=35||5||1||40||Y
+InpTPR=4.25||0.5||0.25||5.0||Y
+InpHorizonteMin=120||30||15||360||Y
+; --- Janelas ---
+InpHoraInicio=0||0||0||18||Y
+InpHoraFim=89||60||0||96||Y
+InpHoraFechaDia=105||96||0||108||Y
+; --- Backtest ---
+isbacktest=false||false||0||true||N
+InpSlippage=10||0||5||50||N
+InpSlippageMin=0||0||5||50||N
+a_cada=5||5||5||5||N
+a_cada_ordens=3||3||1||3||N
+perde_tantas_ordens=1||1||1||1||N
+InpTravaParametros=false||false||0||true||N
+; AUTO Contratos
+calculaContratos=0||0||0||2||N
+maximoContratos=8||8.0||0.800000||80.000000||N
+perda_maxima_perc=0.5||0.5||0.050000||5.000000||N
+ganhos_consecutivos=2||2||1||20||N
+perdas_consecutivas=2||2||1||20||N
+InpSL=100||100.0||10.000000||1000.000000||N
+InpTP=100||100.0||10.000000||1000.000000||N
+contratos_fator=0.04||0.04||0.004000||0.400000||N
+perc_perda_maxima=0.2||0.2||0.020000||2.000000||N
+perc_perda_maxima_retomada=0.03||0.03||0.003000||0.300000||N
+backtest=true||false||0||true||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
