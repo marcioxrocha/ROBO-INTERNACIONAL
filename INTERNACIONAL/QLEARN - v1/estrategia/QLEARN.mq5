@@ -51,6 +51,7 @@ int      g_sem_saida = 0;      // barras com a posicao sumida e sem saida no his
 double   g_volume    = 0.0;    // volume da posicao (para resultado em pontos)
 double   g_risco_pts = 0.0;    // |abertura - SL| / _Point
 bool     g_pausado   = false;
+bool     g_sem_trava = false;  // Real/Demo sem a trava (outra instancia usa a chave): nao opera
 string   g_ult_aviso = "";     // ultimo aviso da DLL (painel)
 
 #define QL_MAX_TENTATIVAS 10   // leituras de indicador por barra antes de desistir dela
@@ -107,6 +108,23 @@ bool QlAcharPosicao()
       return true;
      }
    return false;
+  }
+
+//+------------------------------------------------------------------+
+//| Posicao aberta do magic neste simbolo que NAO e a rastreada      |
+//| (outro grafico, abertura manual com o magic...): 0 = nenhuma     |
+//+------------------------------------------------------------------+
+ulong QlOutraPosicaoDoMagic()
+  {
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+     {
+      ulong t = PositionGetTicket(i);
+      if(t == 0 || t == g_ticket)
+         continue;
+      if(PositionGetInteger(POSITION_MAGIC) == InpMagic && PositionGetString(POSITION_SYMBOL) == _Symbol)
+         return t;
+     }
+   return 0;
   }
 
 void QlEsquecerPosicao()
@@ -235,6 +253,16 @@ void QlVerificarFechamento()
 //+------------------------------------------------------------------+
 bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
   {
+   if(g_sem_trava)
+      return false;
+   // uma posicao por magic+simbolo: nunca dobra a posicao de outra instancia
+   ulong outra = QlOutraPosicaoDoMagic();
+   if(outra != 0)
+     {
+      PrintFormat("QLEARN %s: ja existe a posicao %I64u do magic %I64d em %s (nao e a deste grafico); nao abre",
+                  g_chave, outra, InpMagic, _Symbol);
+      return false;
+     }
    double dist_sl = g_cfg.k_sl * d.mult_sl * atr;
    double dist_tp = g_cfg.k_tp * d.mult_tp * atr;
    double vp = QlValorPonto();
@@ -330,6 +358,8 @@ void QlPainel(const QlDecisao &d, const bool tem_decisao)
    if(!g_painel)
       return;
    string txt = StringFormat("QLEARN v1  %s  chave %s\n", QlNomeAmbiente(g_amb), g_chave);
+   if(g_sem_trava)
+      txt += "SEM TRAVA - nao opera (outra instancia usa esta chave)\n";
    QlStatus st;
    if(ql_status(g_h, st) != 0)
      {
@@ -406,7 +436,8 @@ int OnInit()
    g_trade.LogLevel((g_tester && !InpLogDetalhado) ? LOG_LEVEL_NO : LOG_LEVEL_ERRORS);
 
    QlStatus st;
-   if(QlStatusOk(st, "OnInit"))
+   bool st_ok = QlStatusOk(st, "OnInit");
+   if(st_ok)
      {
       g_pausado = st.pausado >= 0.5;
       PrintFormat("QLEARN init: ambiente=%s chave=%s COMMONDATA=%s geracao=%.0f episodios backtest=%.0f demo=%.0f epsilon=%.4f gravando=%s%s",
@@ -418,8 +449,23 @@ int OnInit()
       PrintFormat("QLEARN init: ambiente=%s chave=%s COMMONDATA=%s (status indisponivel)",
                   QlNomeAmbiente(g_amb), g_chave, comum);
 
+   // trava: so uma instancia por chave grava. Em Real/Demo a instancia sem trava NAO opera
+   // (dois graficos na mesma chave dobrariam a posicao). Status indisponivel = sem trava.
+   bool tem_trava = st_ok && st.gravando >= 0.5;
+   if(!tem_trava && (g_amb == QL_AMB_REAL || g_amb == QL_AMB_DEMO))
+     {
+      g_sem_trava = true;
+      string msg = StringFormat("QLEARN %s: outra instancia (outro grafico ou terminal) usa esta chave; "
+                                "esta NAO abre posicoes (so le e decide). Remova o robo deste grafico.", g_chave);
+      Print(msg);
+      Alert(msg);
+     }
+   else if(!tem_trava && g_amb == QL_AMB_APRENDER)
+      PrintFormat("QLEARN %s: sem a trava (outro Testador/agente usa esta chave): este run NAO grava o aprendizado", g_chave);
+
    // EA reiniciado com posicao aberta: reencontra pelo magic e recalcula o risco pelo SL
-   if(QlAcharPosicao())
+   // (sem trava nao adota posicao: ela e da outra instancia)
+   if(!g_sem_trava && QlAcharPosicao())
       PrintFormat("QLEARN posicao reencontrada: ticket=%I64u %s volume=%.2f risco_pts=%.1f%s",
                   g_ticket, (QlLado() == QL_COMPRADO) ? "compra" : "venda", g_volume, g_risco_pts,
                   (g_risco_pts > 0.0) ? "" : " (sem SL: recompensa sera 0)");
@@ -456,11 +502,13 @@ void OnTick()
       return;
 
    // 1. trade fechado desde a ultima barra (SL/TP ou fechamento do robo): uma vez por barra
+   //    (sem trava nao rastreia posicao: nada a conferir)
    if(t0 != g_barra_fech)
      {
       g_barra_fech = t0;
       g_tentativas = 0;
-      QlVerificarFechamento();
+      if(!g_sem_trava)
+         QlVerificarFechamento();
      }
 
    // 2. sem leitura dos indicadores nao chama a DLL; tenta de novo nos proximos ticks da
@@ -492,7 +540,8 @@ void OnTick()
       PrintFormat("QLDEC %I64d;%d;%d;%d;%d", (long)t0, lado, (int)d.estado, (int)d.acao, (int)d.exploracao);
    QlTratarAviso(d);
 
-   int acao = (int)MathRound(d.acao);
+   // sem trava (Real/Demo): so le e decide; nenhuma ordem e nenhuma chamada de trade a DLL
+   int acao = g_sem_trava ? QL_MANTER : (int)MathRound(d.acao);
    if((acao == QL_COMPRAR || acao == QL_VENDER) && lado == QL_SEM_POSICAO)
      {
       if(!QlAbrirPosicao(acao, o.atr, d))
