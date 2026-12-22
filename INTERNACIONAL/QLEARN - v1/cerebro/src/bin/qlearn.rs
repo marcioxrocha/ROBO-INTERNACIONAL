@@ -287,6 +287,9 @@ fn varrer(args: &[String]) -> R<()> {
             return Err(uso(format!("{} tem valores repetidos", nome)));
         }
     }
+    if tetos.iter().any(|&t| t < 0.0 || t.fract() != 0.0) {
+        return Err(uso("--tetos precisa ter so inteiros >= 0"));
+    }
     let saida = PathBuf::from(a.obr("--saida")?);
     let sem = a.flag("--sem-spread");
     let continuar = a.flag("--continuar");
@@ -306,6 +309,13 @@ fn varrer(args: &[String]) -> R<()> {
         None => None,
     };
     let base = apr.config;
+    // o #config de um CSV exportado com inputs de teste não pode limitar o treino (varrer_tudo zera os dois)
+    if base.limiar_entrada != 0.0 || base.max_trades_dia != 0.0 {
+        eprintln!(
+            "aviso: limiar {} e teto {} do #config do CSV ignorados no treino (treino com limiar 0 e sem teto)",
+            base.limiar_entrada, base.max_trades_dia
+        );
+    }
 
     let (trabalho, apagar) = match a.opc("--trabalho") {
         Some(t) => (PathBuf::from(t), false),
@@ -363,6 +373,8 @@ fn varrer_tudo(
             c.k_tp = ktp;
             c.pausa_ativa = 0.0;
             c.pausa_aprender = 0.0;
+            c.limiar_entrada = 0.0;
+            c.max_trades_dia = 0.0;
             let pasta = trabalho.join(format!("{}_{}", ksl, ktp));
             std::fs::create_dir_all(&pasta).map_err(|e| falha(format!("{}: {}", pasta.display(), e)))?;
             eprintln!("[{}/{}] ksl {} ktp {}: treinando {} epocas", n, total, ksl, ktp, epocas);

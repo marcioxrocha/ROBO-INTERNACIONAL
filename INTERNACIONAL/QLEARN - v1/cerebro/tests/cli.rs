@@ -395,3 +395,47 @@ fn varrer_recusa_trabalho_existente() {
     }
     let _ = std::fs::remove_dir_all(&raiz);
 }
+
+#[test]
+fn varrer_treino_ignora_limiar_e_teto_do_csv() {
+    // mesmo mercado; um CSV com o #config padrão e outro com limiar/teto de teste (como um CSV
+    // exportado por uma EA com inputs de teste): o treino tem de sair igual
+    let raiz = pasta("varrer_treino");
+    let (padrao, teste) = (raiz.join("padrao"), raiz.join("teste"));
+    gerar_csv(&padrao, &Config::default(), 300);
+    gerar_csv(&teste, &Config { limiar_entrada: 0.5, max_trades_dia: 1.0, ..Config::default() }, 300);
+    let rodar = |csv: &Path, nome: &str| {
+        let out = raiz.join(format!("{}.csv", nome));
+        let o = qlearn(&[
+            "varrer", "--csv", s(csv), "--chave", K, "--epocas", "2", "--ksl", "1", "--ktp", "2", "--limiares", "-1,0",
+            "--tetos", "0,2", "--saida", s(&out), "--trabalho", s(&raiz.join(format!("trab_{}", nome))),
+        ]);
+        ok(&o);
+        (std::fs::read_to_string(&out).unwrap(), erro(&o))
+    };
+    let (a, ea) = rodar(&padrao, "padrao");
+    let (b, eb) = rodar(&teste, "teste");
+    assert_eq!(a, b);
+    assert!(!ea.contains("ignorados no treino"), "{}", ea);
+    assert!(eb.contains("ignorados no treino") && eb.contains("limiar 0.5") && eb.contains("teto 1"), "{}", eb);
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn varrer_tetos_so_inteiros_nao_negativos() {
+    let raiz = pasta("varrer_tetos");
+    let csv = raiz.join("aprender");
+    gerar_csv(&csv, &Config::default(), 100);
+    let out = raiz.join("o.csv");
+    for (v, codigo) in [("1.5", 1), ("-1", 1), ("0,2.5", 1), ("0,1,3", 0)] {
+        let o = qlearn(&[
+            "varrer", "--csv", s(&csv), "--chave", K, "--epocas", "1", "--ksl", "1", "--ktp", "2", "--limiares", "0",
+            "--tetos", v, "--saida", s(&out),
+        ]);
+        assert_eq!(o.status.code(), Some(codigo), "--tetos {}: {}", v, erro(&o));
+        if codigo == 1 {
+            assert!(erro(&o).contains("--tetos"), "{}", erro(&o));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&raiz);
+}
