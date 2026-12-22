@@ -89,7 +89,9 @@ fn por_linha(caminho: &Path, mut f: impl FnMut(usize, &str) -> Result<(), String
             return Ok(());
         }
         n += 1;
-        let l = linha.trim();
+        // BOM UTF-8 no começo do arquivo (Bloco de Notas, alguns exportadores)
+        let l = if n == 1 { linha.trim_start_matches('\u{feff}') } else { &linha };
+        let l = l.trim();
         if !l.is_empty() {
             f(n, l)?;
         }
@@ -233,20 +235,21 @@ impl Posicao {
     }
 
     /// Preço de saída se SL ou TP foi tocado (SL checado antes). Preços bid; a venda sai no ask.
-    fn tocou(&self, maxima: f64, minima: f64, spread: f64) -> Option<f64> {
-        let (alta, baixa) = if self.lado == COMPRADO { (maxima, minima) } else { (maxima + spread, minima + spread) };
+    /// Se a barra já abre além do SL (gap), sai na abertura, pior que o SL (pessimista, como o
+    /// Testador). O TP sai sempre exatamente no TP (sem deslizamento a favor).
+    fn tocou(&self, abertura: f64, maxima: f64, minima: f64, spread: f64) -> Option<f64> {
         if self.lado == COMPRADO {
-            if baixa <= self.sl {
-                return Some(self.sl);
+            if minima <= self.sl {
+                return Some(abertura.min(self.sl));
             }
-            if alta >= self.tp {
+            if maxima >= self.tp {
                 return Some(self.tp);
             }
         } else {
-            if alta >= self.sl {
-                return Some(self.sl);
+            if maxima + spread >= self.sl {
+                return Some((abertura + spread).max(self.sl));
             }
-            if baixa <= self.tp {
+            if minima + spread <= self.tp {
                 return Some(self.tp);
             }
         }
@@ -269,19 +272,21 @@ fn informar(ag: &mut Agente, f: Fechado, r: &mut ResumoEpoca) {
 /// Uma passada pelas barras (§6.11). Na barra `k`: informa o trade fechado em `k−1`, decide com a
 /// observação de `k−1`, executa na abertura de `k` e resolve SL/TP nas M1 de `k`. No fim fecha a
 /// posição no último fechamento, credita o último passo e encerra o episódio. Não grava: quem
-/// chama faz `salvar()`.
-pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn Write>) -> ResumoEpoca {
+/// chama faz `salvar()`. Erro ao escrever o log de decisões: para de logar, termina a época (o
+/// agente fica consistente) e devolve o primeiro erro.
+pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn Write>) -> std::io::Result<ResumoEpoca> {
     let mut res = ResumoEpoca::default();
     let n = d.barras.len();
     if n == 0 {
         ag.fim_de_episodio();
-        return res;
+        return Ok(res);
     }
     let (c, ponto) = (&d.config, d.ponto);
     let mut pos: Option<Posicao> = None;
     let mut pendente: Option<Fechado> = None;
     // primeira M1 ainda não usada; avança sempre para a frente
     let mut j = 0usize;
+    let mut erro_log: Option<std::io::Error> = None;
 
     for k in 1..n {
         let bar = &d.barras[k];
@@ -291,8 +296,12 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
         let obs = d.barras[k - 1].obs();
         let lado = pos.map_or(SEM_POSICAO, |p| p.lado);
         let dec = ag.decidir(&obs, lado);
-        if let Some(w) = log_decisoes.as_mut() {
-            let _ = writeln!(w, "{};{};{};{};{}", bar.tempo, lado, dec.estado as i64, dec.acao as i64, dec.exploracao as i64);
+        if erro_log.is_none() {
+            if let Some(w) = log_decisoes.as_mut() {
+                let r = writeln!(w, "{};{};{};{};{}", bar.tempo, lado, dec.estado as i64, dec.acao as i64, dec.exploracao as i64);
+                // guarda o primeiro erro e para de logar; a época vai até o fim para o agente ficar consistente
+                erro_log = r.err();
+            }
         }
 
         // execução na abertura de k
@@ -321,9 +330,11 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
         let fim = if k + 1 < n { j + d.m1[j..].partition_point(|m| m.tempo < d.barras[k + 1].tempo) } else { d.m1.len() };
         if let Some(p) = pos {
             let saida = if j < fim {
-                d.m1[j..fim].iter().find_map(|m| p.tocou(m.maxima, m.minima, m.spread_pts * ponto).map(|px| (px, m.tempo)))
+                d.m1[j..fim]
+                    .iter()
+                    .find_map(|m| p.tocou(m.abertura, m.maxima, m.minima, m.spread_pts * ponto).map(|px| (px, m.tempo)))
             } else {
-                p.tocou(bar.maxima, bar.minima, spread).map(|px| (px, bar.tempo))
+                p.tocou(bar.abertura, bar.maxima, bar.minima, spread).map(|px| (px, bar.tempo))
             };
             if let Some((px, t)) = saida {
                 pendente = Some(p.fechar(px, ponto, t));
@@ -346,7 +357,10 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
     // credita a recompensa ao último passo; a ação escolhida é descartada
     let _ = ag.decidir(&ult.obs(), SEM_POSICAO);
     ag.fim_de_episodio();
-    res
+    match erro_log {
+        Some(e) => Err(e),
+        None => Ok(res),
+    }
 }
 
 #[cfg(test)]
@@ -451,7 +465,7 @@ mod testes {
             vec![m(900, 100.0, 103.0, 99.0, 100.0, 2.0)],
         );
         let mut log: Vec<u8> = Vec::new();
-        let r = rodar_epoca(&mut ag, &dd, Some(&mut log));
+        let r = rodar_epoca(&mut ag, &dd, Some(&mut log)).unwrap();
         assert_eq!(r, ResumoEpoca { trades: 1, soma_r: -1.0, ganhos: 0 });
         let e = salvo(&mut ag, &d);
         assert_eq!(e.log.len(), 1);
@@ -473,7 +487,7 @@ mod testes {
             vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 100.5, 99.0, 100.0, 2.0)],
             vec![m(960, 100.0, 100.5, 99.0, 100.0, 2.0)],
         );
-        let r = rodar_epoca(&mut ag, &dd, None);
+        let r = rodar_epoca(&mut ag, &dd, None).unwrap();
         assert_eq!(r.trades, 1);
         let e = salvo(&mut ag, &d);
         confere(&e.log[0], 960, -4.0, -1.0);
@@ -487,7 +501,7 @@ mod testes {
             vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 100.0, 97.5, 98.0, 2.0)],
             vec![m(900, 100.0, 100.0, 97.75, 98.0, 2.0), m(960, 98.0, 98.0, 97.5, 98.0, 2.0)],
         );
-        rodar_epoca(&mut ag, &dd, None);
+        rodar_epoca(&mut ag, &dd, None).unwrap();
         let e = salvo(&mut ag, &d);
         assert_eq!(e.log.len(), 1);
         confere(&e.log[0], 960, 8.0, 2.0);
@@ -508,7 +522,7 @@ mod testes {
             ],
             vec![m(0, 100.0, 100.0, 50.0, 100.0, 2.0), m(1800, 100.0, 100.0, 50.0, 100.0, 2.0)],
         );
-        let r = rodar_epoca(&mut ag, &dd, None);
+        let r = rodar_epoca(&mut ag, &dd, None).unwrap();
         assert_eq!(r, ResumoEpoca { trades: 2, soma_r: 1.0, ganhos: 1 });
         let e = salvo(&mut ag, &d);
         confere(&e.log[0], 900, 8.0, 2.0);
@@ -524,7 +538,7 @@ mod testes {
             vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 103.0, 99.0, 100.0, 2.0)],
             vec![],
         );
-        rodar_epoca(&mut ag, &dd, None);
+        rodar_epoca(&mut ag, &dd, None).unwrap();
         let e = salvo(&mut ag, &d);
         confere(&e.log[0], 900, -4.0, -1.0);
         drop(ag);
@@ -544,7 +558,7 @@ mod testes {
             ],
             vec![m(900, 100.0, 100.25, 99.75, 100.0, 2.0)],
         );
-        let r = rodar_epoca(&mut ag, &dd, None);
+        let r = rodar_epoca(&mut ag, &dd, None).unwrap();
         assert_eq!(r, ResumoEpoca { trades: 1, soma_r: 0.5, ganhos: 1 });
         let e = salvo(&mut ag, &d);
         confere(&e.log[0], 1800, 2.0, 0.5);
@@ -562,7 +576,7 @@ mod testes {
             ],
             vec![m(900, 100.0, 100.25, 99.75, 100.0, 2.0)],
         );
-        rodar_epoca(&mut ag, &dd, None);
+        rodar_epoca(&mut ag, &dd, None).unwrap();
         let e = salvo(&mut ag, &d);
         assert_eq!(e.log.len(), 1);
         confere(&e.log[0], 1800, 4.0, 1.0);
@@ -579,7 +593,7 @@ mod testes {
             vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 100.25, 99.75, 100.25, 2.0)],
             vec![m(900, 100.0, 100.25, 99.75, 100.25, 2.0)],
         );
-        let r = rodar_epoca(&mut ag, &dd, None);
+        let r = rodar_epoca(&mut ag, &dd, None).unwrap();
         assert_eq!(r.trades, 1);
         let e = salvo(&mut ag, &d);
         assert_eq!(e.episodios_offline, 1);
@@ -590,7 +604,7 @@ mod testes {
         assert!(e.tabela.q[0][s0][COMPRAR as usize] < 10.0);
 
         // a época seguinte começa sem passo pendente: só mais um crédito
-        let r2 = rodar_epoca(&mut ag, &dd, None);
+        let r2 = rodar_epoca(&mut ag, &dd, None).unwrap();
         assert_eq!(r2.trades, 1);
         let e = salvo(&mut ag, &d);
         assert_eq!(e.tabela.n[0][s0][COMPRAR as usize], 2);
@@ -603,9 +617,126 @@ mod testes {
     fn epoca_vazia_nao_quebra() {
         let d = pasta("vazia");
         let mut ag = agente(&d, &[(0, COMPRAR)]);
-        assert_eq!(rodar_epoca(&mut ag, &dados(vec![], vec![]), None), ResumoEpoca::default());
+        assert_eq!(rodar_epoca(&mut ag, &dados(vec![], vec![]), None).unwrap(), ResumoEpoca::default());
         let um = dados(vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0)], vec![]);
-        assert_eq!(rodar_epoca(&mut ag, &um, None).trades, 0);
+        assert_eq!(rodar_epoca(&mut ag, &um, None).unwrap().trades, 0);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Roda uma época com as ações forçadas e devolve o log de trades gravado.
+    fn cenario(nome: &str, forcar: &[(u8, u8)], barras: Vec<Barra>, m1: Vec<BarraM1>) -> Vec<TradeLog> {
+        let d = pasta(nome);
+        let mut ag = agente(&d, forcar);
+        rodar_epoca(&mut ag, &dados(barras, m1), None).unwrap();
+        let e = salvo(&mut ag, &d);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+        e.log
+    }
+
+    #[test]
+    fn usa_barra_fechada_e_spread_da_barra_atual() {
+        // barra 0: ATR 1, RSI 50, spread 2; barra 1: ATR 2, RSI 85, spread 3
+        let b0 = b(0, 100.0, 100.0, 100.0, 100.0, 2.0);
+        let b1 = Barra { atr: 2.0, rsi: 85.0, ..b(900, 100.0, 101.75, 100.0, 101.75, 3.0) };
+        let c = cfg();
+        let (s0, s1) = (estado(&b0.obs(), &c), estado(&b1.obs(), &c));
+        assert_ne!(s0, s1);
+        let d = pasta("look_ahead");
+        let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+        let mut log: Vec<u8> = Vec::new();
+        let dd = dados(vec![b0, b1], vec![m(900, 100.0, 101.75, 100.0, 101.75, 3.0)]);
+        rodar_epoca(&mut ag, &dd, Some(&mut log)).unwrap();
+        // o estado logado é o da barra fechada (0), não o da barra que abre (1)
+        assert_eq!(String::from_utf8(log).unwrap(), format!("900;0;{};1;0\n", s0));
+        let e = salvo(&mut ag, &d);
+        assert_eq!(e.log.len(), 1);
+        // entrada = 100 + 3·0,25 = 100,75 (spread da barra 1; com o da barra 0 seria 100,5 → 5 pts);
+        // SL = 100,75 − 1·ATR(barra 0) = 99,75 → risco 4 pts (com o ATR da barra 1 seriam 8 → r 0,5);
+        // fecha no fim em 101,75 → +4 pts, r = 1
+        confere(&e.log[0], 900, 4.0, 1.0);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn sl_com_gap_preenche_na_abertura() {
+        let b0 = b(0, 100.0, 100.0, 100.0, 100.0, 2.0);
+        let quieta = m(900, 100.0, 100.25, 99.75, 100.0, 2.0);
+        let compra = [(0, COMPRAR), (1, MANTER)];
+        let venda = [(0, VENDER), (2, MANTER)];
+
+        // compra em 100,5, SL 99,5: a M1 abre em 99 (abaixo do SL) → sai em 99, não em 99,5
+        let log = cenario(
+            "gap_compra",
+            &compra,
+            vec![b0, b(900, 100.0, 100.25, 98.75, 99.0, 2.0)],
+            vec![quieta, m(960, 99.0, 99.0, 98.75, 99.0, 2.0)],
+        );
+        confere(&log[0], 960, -6.0, -1.5);
+
+        // venda em 100, SL 101: a M1 abre com ask 101,25 + 0,5 = 101,75 → sai em 101,75
+        let log = cenario(
+            "gap_venda",
+            &venda,
+            vec![b0, b(900, 100.0, 101.5, 99.75, 101.5, 2.0)],
+            vec![quieta, m(960, 101.25, 101.5, 101.25, 101.5, 2.0)],
+        );
+        confere(&log[0], 960, -7.0, -1.75);
+
+        // barra sem M1 (a barra 2) abrindo além do SL: mesma regra com a abertura da barra
+        let log = cenario(
+            "gap_compra_barra",
+            &compra,
+            vec![b0, b(900, 100.0, 100.25, 99.75, 100.0, 2.0), b(1800, 99.0, 99.0, 98.5, 99.0, 2.0)],
+            vec![quieta],
+        );
+        confere(&log[0], 1800, -6.0, -1.5);
+        let log = cenario(
+            "gap_venda_barra",
+            &venda,
+            vec![b0, b(900, 100.0, 100.25, 99.75, 100.0, 2.0), b(1800, 101.25, 101.5, 101.0, 101.25, 2.0)],
+            vec![quieta],
+        );
+        confere(&log[0], 1800, -7.0, -1.75);
+
+        // TP com gap a favor: sai exatamente no TP (102,5), sem deslizamento positivo
+        let log = cenario(
+            "gap_tp",
+            &compra,
+            vec![b0, b(900, 100.0, 103.5, 99.75, 103.0, 2.0)],
+            vec![quieta, m(960, 103.0, 103.5, 103.0, 103.0, 2.0)],
+        );
+        confere(&log[0], 960, 8.0, 2.0);
+    }
+
+    struct Falho;
+
+    impl Write for Falho {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("disco cheio"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn erro_no_log_de_decisoes_e_devolvido() {
+        let d = pasta("log_erro");
+        let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+        let dd = dados(
+            vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 100.25, 99.75, 100.25, 2.0)],
+            vec![],
+        );
+        let e = rodar_epoca(&mut ag, &dd, Some(&mut Falho)).unwrap_err();
+        assert!(e.to_string().contains("disco cheio"), "{}", e);
+        // a época foi até o fim (o episódio fechou): a seguinte começa limpa
+        assert_eq!(rodar_epoca(&mut ag, &dd, None).unwrap().trades, 1);
+        let e = salvo(&mut ag, &d);
+        let s0 = estado(&dd.barras[0].obs(), &dd.config) as usize;
+        assert_eq!(e.tabela.n[0][s0][COMPRAR as usize], 2);
         drop(ag);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -623,6 +754,22 @@ mod testes {
     fn escreve(d: &Path, barras: &str, m1: &str) {
         std::fs::write(d.join(format!("{}_barras.csv", K)), barras).unwrap();
         std::fs::write(d.join(format!("{}_m1.csv", K)), m1).unwrap();
+    }
+
+    #[test]
+    fn csv_com_bom_carrega() {
+        let d = pasta("bom");
+        let c = Config { adx_tendencia: 26.0, ..Config::default() };
+        escreve(&d, &format!("\u{feff}{}{}{}", cabecalho(&c), L1, L2), "\u{feff}900;100;101;99;100.5;2\n");
+        let dd = carregar(&d, K).unwrap();
+        assert_eq!(dd.config.hash(), c.hash());
+        assert_eq!(dd.barras.len(), 2);
+        assert_eq!(dd.m1, vec![m(900, 100.0, 101.0, 99.0, 100.5, 2.0)]);
+        // BOM só vale no começo do arquivo
+        escreve(&d, &format!("{}{}\u{feff}{}", cabecalho(&c), L1, L2), "900;100;101;99;100.5;2\n");
+        let e = carregar(&d, K).err().unwrap_or_default();
+        assert!(e.contains("linha 4"), "{}", e);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

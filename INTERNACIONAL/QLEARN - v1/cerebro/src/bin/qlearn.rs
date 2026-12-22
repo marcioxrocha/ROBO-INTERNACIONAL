@@ -136,9 +136,14 @@ fn abrir_log(caminho: Option<&str>) -> R<Option<BufWriter<File>>> {
     Ok(Some(w))
 }
 
-fn fechar_log(w: Option<BufWriter<File>>) -> R<()> {
-    if let Some(mut w) = w {
-        w.flush().map_err(|e| falha(format!("erro gravando o log de decisoes: {}", e)))?;
+fn erro_log(e: std::io::Error) -> Falha {
+    falha(format!("erro gravando o log de decisoes: {}", e))
+}
+
+/// Descarrega o buffer do log (se houver) e confere o erro.
+fn descarregar_log(w: &mut Option<BufWriter<File>>) -> R<()> {
+    if let Some(w) = w.as_mut() {
+        w.flush().map_err(erro_log)?;
     }
     Ok(())
 }
@@ -184,11 +189,12 @@ fn treinar(args: &[String]) -> R<()> {
     }
     let mut log = abrir_log(a.opc("--log-decisoes"))?;
     for i in 1..=epocas {
-        let r = rodar_epoca(&mut ag, &d, log.as_mut().map(|w| w as &mut dyn Write));
+        // erro no log: sai com 1 sem gravar esta época (as anteriores já foram gravadas)
+        let r = rodar_epoca(&mut ag, &d, log.as_mut().map(|w| w as &mut dyn Write)).map_err(erro_log)?;
+        descarregar_log(&mut log)?;
         println!("{}", resumo(i, &r));
         ag.salvar().map_err(falha_arq)?;
     }
-    fechar_log(log)?;
     ag.fechar().map_err(falha_arq)
 }
 
@@ -206,9 +212,9 @@ fn avaliar(args: &[String]) -> R<()> {
     c.eps_forcado = eps.unwrap_or(-1.0);
     let mut ag = abrir(&dados, &dados, chave, Ambiente::Avaliar, c).map_err(falha_agente)?;
     let mut log = abrir_log(a.opc("--log-decisoes"))?;
-    let r = rodar_epoca(&mut ag, &d, log.as_mut().map(|w| w as &mut dyn Write));
+    let r = rodar_epoca(&mut ag, &d, log.as_mut().map(|w| w as &mut dyn Write)).map_err(erro_log)?;
+    descarregar_log(&mut log)?;
     println!("{}", resumo(1, &r));
-    fechar_log(log)?;
     // Avaliar não grava: só solta o agente
     drop(ag);
     Ok(())
