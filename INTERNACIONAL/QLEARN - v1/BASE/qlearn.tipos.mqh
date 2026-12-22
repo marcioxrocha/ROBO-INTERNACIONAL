@@ -135,6 +135,7 @@ struct QlStatus
    double            geracao;
    double            pacote_criado_em;
    double            gravando;
+   double            pausa_liberada; // 1 = InpLiberarPausa soltou uma pausa existente ao abrir
   };
 
 //+------------------------------------------------------------------+
@@ -143,7 +144,7 @@ struct QlStatus
 bool QlTamanhosOk()
   {
    return sizeof(QlConfig) == QL_N_CAMPOS * 8 && sizeof(QlObs) == 9 * 8 &&
-          sizeof(QlDecisao) == 10 * 8 && sizeof(QlStatus) == 8 * 8;
+          sizeof(QlDecisao) == 10 * 8 && sizeof(QlStatus) == 9 * 8;
   }
 
 //+------------------------------------------------------------------+

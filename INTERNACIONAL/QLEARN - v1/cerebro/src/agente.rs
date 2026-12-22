@@ -69,6 +69,8 @@ pub struct Status {
     pub geracao: f64,
     pub pacote_criado_em: f64,
     pub gravando: f64,
+    /// 1 = `liberar_pausa` soltou uma pausa que existia ao abrir (a EA avisa para voltar o input).
+    pub pausa_liberada: f64,
 }
 
 #[derive(Debug, PartialEq)]
@@ -112,6 +114,8 @@ pub struct Agente {
     releitura: Option<(PathBuf, Option<SystemTime>)>,
     pacote_geracao: u64,
     pacote_criado_em: i64,
+    /// `liberar_pausa` soltou uma pausa existente na abertura.
+    pausa_liberada: bool,
 }
 
 fn ligado(v: f64) -> bool {
@@ -201,6 +205,7 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
         releitura: None,
         pacote_geracao: 0,
         pacote_criado_em: 0,
+        pausa_liberada: false,
     };
     let c_bt = caminho_fonte(pasta_dados, chave, Fonte::Backtest);
     let c_dm = caminho_fonte(pasta_dados, chave, Fonte::Demo);
@@ -259,9 +264,11 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
     if ligado(c.liberar_pausa) {
         if let Some(r) = ag.registro_mut() {
             // o log fica (auditoria); a pausa passa a olhar só os trades depois daqui
+            let liberou = r.pausado;
             r.pausado = false;
             r.motivo_pausa = pausa::MOTIVO_NENHUM;
             r.trades_desde_liberacao = 0;
+            ag.pausa_liberada = liberou;
         }
     }
     ag.refazer_combinada();
@@ -426,6 +433,7 @@ impl Agente {
         let s = estado(o, &self.c);
 
         // 1. credita o passo anterior com a recompensa do trade que fechou (se houver)
+        let fechou_trade = self.recompensa_pendente.is_some();
         let r = self.recompensa_pendente.take().unwrap_or(0.0);
         if let Some((l0, s0, a0)) = self.pendente.take() {
             let max_prox = max_valido(self.tabela_decisao(), lado, s);
@@ -435,6 +443,12 @@ impl Agente {
             }
             self.suja = true;
             self.refazer_combinada();
+            // Demo grava no fechamento do trade, mas a recompensa só entra aqui: grava de novo para
+            // uma queda não perder a atualização. Falha de E/S fica para a próxima gravação (o
+            // próximo fechamento ou o `fechar()`), que reescreve o arquivo inteiro.
+            if fechou_trade && self.amb == Ambiente::Demo {
+                let _ = self.salvar();
+            }
         }
 
         let r_idx = reg as usize;
@@ -557,6 +571,7 @@ impl Agente {
             geracao: geracao as f64,
             pacote_criado_em: if self.amb == Ambiente::Real { self.pacote_criado_em as f64 } else { 0.0 },
             gravando: if self.trava.is_some() { 1.0 } else { 0.0 },
+            pausa_liberada: if self.pausa_liberada { 1.0 } else { 0.0 },
         }
     }
 
@@ -667,7 +682,7 @@ mod testes {
     #[test]
     fn structs_da_fronteira_so_f64() {
         assert_eq!(std::mem::size_of::<Decisao>(), 10 * 8);
-        assert_eq!(std::mem::size_of::<Status>(), 8 * 8);
+        assert_eq!(std::mem::size_of::<Status>(), 9 * 8);
     }
 
     /// A thread de uma EA no MT5 pode ter pilha pequena: as tabelas ficam no heap.
@@ -1291,10 +1306,13 @@ mod testes {
         let mut ag = abrir(&d, &d, K, Ambiente::Demo, c0()).unwrap();
         assert_eq!(ag.status().pausado, 1.0);
         assert_eq!(ag.decidir(&obs(37), 0).aviso, 2.0);
+        assert_eq!(ag.status().pausa_liberada, 0.0);
         ag.fechar().unwrap();
         let mut ag = abrir(&d, &d, K, Ambiente::Demo, Config { liberar_pausa: 1.0, ..c0() }).unwrap();
         let st = ag.status();
         assert_eq!((st.pausado, st.motivo), (0.0, 0.0));
+        // a pausa existia e foi solta: a EA avisa (e lembra de voltar o input para false)
+        assert_eq!(st.pausa_liberada, 1.0);
         let dec = ag.decidir(&obs(37), 0);
         assert_eq!((dec.acao, dec.aviso), (COMPRAR as f64, 0.0));
         ag.fechar().unwrap();
@@ -1302,6 +1320,37 @@ mod testes {
         assert!(!e.pausado);
         assert_eq!(e.motivo_pausa, 0);
         assert_eq!(e.trades_desde_liberacao, 0);
+        // input esquecido em true sem pausa a soltar: nada a avisar
+        let ag = abrir(&d, &d, K, Ambiente::Demo, Config { liberar_pausa: 1.0, ..c0() }).unwrap();
+        assert_eq!(ag.status().pausa_liberada, 0.0);
+        ag.fechar().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn demo_grava_ao_creditar_recompensa() {
+        let d = pasta("demo_grava_credito");
+        grava_fonte(&d, Fonte::Backtest, &c0(), |e| {
+            e.tabela.q[0][37][1] = 1.0;
+            e.tabela.n[0][37][1] = 1;
+        });
+        let p_dm = caminho_fonte(&d, K, Fonte::Demo);
+        let mut ag = abrir(&d, &d, K, Ambiente::Demo, c0()).unwrap();
+        assert_eq!(ag.decidir(&obs(37), 0).acao, COMPRAR as f64);
+        // o fechamento grava (log e episódio), mas a recompensa só entra na tabela no decidir seguinte
+        ag.trade_fechado(100.0, 100.0, 10.0, 1000.0, 1).unwrap();
+        assert_eq!(ler(&p_dm).unwrap().tabela.n[0][37][1], 0);
+        ag.decidir(&obs(12), 0);
+        // sem fechar(): uma queda agora não perde a atualização
+        let e = ler(&p_dm).unwrap();
+        assert_eq!(e.tabela.n[0][37][1], 1);
+        assert!(e.tabela.q[0][37][1] > 0.0);
+        // barra sem trade fechado: não regrava
+        let antes = data_modificacao(&p_dm);
+        std::thread::sleep(Duration::from_millis(30));
+        ag.decidir(&obs(12), 0);
+        assert_eq!(data_modificacao(&p_dm), antes);
+        drop(ag);
         let _ = std::fs::remove_dir_all(&d);
     }
 

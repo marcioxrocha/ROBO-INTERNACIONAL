@@ -142,7 +142,7 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
      }
    // o MQL5 nao informa o modelo do Testador; o OnTick avisa se vierem mais ticks que o OHLC M1 gera
-   Print("QLEARN_exportar: rodar com Model=1 (OHLC M1); outros modelos so deixam a exportacao mais lenta");
+   Print("QLEARN_exportar: rodar com Model=1 (OHLC M1); em outros modelos os CSVs podem diferir; use Model=1");
    QlPreencherConfig(g_cfg);
    QlConfigVetor cv;
    if(!QlConfigParaVetor(g_cfg, cv))
@@ -226,7 +226,7 @@ void OnTick()
         {
          g_aviso_modelo = true;
          Print("QLEARN_exportar AVISO: mais de 4 ticks num minuto; o Testador nao esta em Model=1 (OHLC M1). "
-               "Os CSVs saem iguais, mas a exportacao fica muito mais lenta.");
+               "Os CSVs podem diferir; use Model=1.");
         }
      }
 

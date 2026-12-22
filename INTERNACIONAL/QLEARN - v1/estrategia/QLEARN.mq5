@@ -52,6 +52,8 @@ double   g_volume    = 0.0;    // volume da posicao (para resultado em pontos)
 double   g_risco_pts = 0.0;    // |abertura - SL| / _Point
 bool     g_pausado   = false;
 bool     g_sem_trava = false;  // Real/Demo sem a trava (outra instancia usa a chave): nao opera
+double   g_pk_geracao = -1.0;  // Real: geracao e data do pacote em uso (avisa quando muda)
+double   g_pk_criado  = -1.0;
 string   g_ult_aviso = "";     // ultimo aviso da DLL (painel)
 
 #define QL_MAX_TENTATIVAS 10   // leituras de indicador por barra antes de desistir dela
@@ -363,6 +365,24 @@ void QlTratarAviso(const QlDecisao &d)
   }
 
 //+------------------------------------------------------------------+
+//| Real: a DLL rele o pacote quando o arquivo muda; avisa quando um |
+//| pacote novo entrou (geracao ou data diferente)                   |
+//+------------------------------------------------------------------+
+void QlConferirPacote()
+  {
+   QlStatus st;
+   if(!QlStatusOk(st, "pacote"))
+      return;
+   if(st.geracao == g_pk_geracao && st.pacote_criado_em == g_pk_criado)
+      return;
+   PrintFormat("QLEARN %s: pacote novo carregado: geracao %.0f de %s (antes: geracao %.0f de %s)", g_chave,
+               st.geracao, TimeToString((datetime)(long)st.pacote_criado_em, TIME_DATE | TIME_MINUTES),
+               g_pk_geracao, TimeToString((datetime)(long)g_pk_criado, TIME_DATE | TIME_MINUTES));
+   g_pk_geracao = st.geracao;
+   g_pk_criado  = st.pacote_criado_em;
+  }
+
+//+------------------------------------------------------------------+
 //| Painel (fora do Testador ou no visual)                           |
 //+------------------------------------------------------------------+
 void QlPainel(const QlDecisao &d, const bool tem_decisao)
@@ -475,6 +495,38 @@ int OnInit()
    else if(!tem_trava && g_amb == QL_AMB_APRENDER)
       PrintFormat("QLEARN %s: sem a trava (outro Testador/agente usa esta chave): este run NAO grava o aprendizado", g_chave);
 
+   if(st_ok)
+     {
+      string aviso = "";
+      // InpLiberarPausa zera a pausa a cada OnInit: avisa quando soltou uma pausa de verdade
+      if(st.pausa_liberada >= 0.5)
+         aviso = StringFormat("QLEARN %s: a pausa (ambiente %s) foi LIBERADA por InpLiberarPausa=true. "
+                              "Volte InpLiberarPausa para false, senao toda reinicializacao solta a pausa de novo.",
+                              g_chave, QlNomeAmbiente(g_amb));
+      if(aviso != "")
+        {
+         Print(aviso);
+         if(!g_tester)
+            Alert(aviso);
+        }
+      // Demo sem o arquivo de backtest: decide so pela tabela da demo (vazia no comeco)
+      if(g_amb == QL_AMB_DEMO && st.episodios_backtest < 0.5)
+        {
+         aviso = StringFormat("QLEARN %s: sem aprendizado de backtest nesta maquina; a demo comeca com a tabela vazia. "
+                              "Traga o pacote e use 'qlearn desempacotar'.", g_chave);
+         Print(aviso);
+         Alert(aviso);
+        }
+      // Real: qual pacote esta em uso
+      if(g_amb == QL_AMB_REAL)
+        {
+         g_pk_geracao = st.geracao;
+         g_pk_criado  = st.pacote_criado_em;
+         PrintFormat("QLEARN %s: pacote em uso: geracao %.0f de %s", g_chave, st.geracao,
+                     TimeToString((datetime)(long)st.pacote_criado_em, TIME_DATE | TIME_MINUTES));
+        }
+     }
+
    // EA reiniciado com posicao aberta: reencontra pelo magic e recalcula o risco pelo SL
    // (sem trava nao adota posicao: ela e da outra instancia)
    if(!g_sem_trava && QlAcharPosicao())
@@ -551,6 +603,8 @@ void OnTick()
    if(InpLogDetalhado)
       PrintFormat("QLDEC %I64d;%d;%d;%d;%d", (long)t0, lado, (int)d.estado, (int)d.acao, (int)d.exploracao);
    QlTratarAviso(d);
+   if(g_amb == QL_AMB_REAL)
+      QlConferirPacote();
 
    // sem trava (Real/Demo): so le e decide; nenhuma ordem e nenhuma chamada de trade a DLL
    int acao = g_sem_trava ? QL_MANTER : (int)MathRound(d.acao);
