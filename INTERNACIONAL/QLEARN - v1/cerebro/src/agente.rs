@@ -121,6 +121,8 @@ pub struct Agente {
     entradas_hoje: u32,
     /// A última decisão foi uma entrada contada (para `acao_nao_executada` devolver a vaga).
     ultima_entrada: bool,
+    /// Peso da próxima atualização do Q (alfa efetivo = `alfa * peso_aprendizado`); 1 = sem peso.
+    peso_aprendizado: f64,
 }
 
 fn ligado(v: f64) -> bool {
@@ -214,6 +216,7 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
         dia_atual: -1,
         entradas_hoje: 0,
         ultima_entrada: false,
+        peso_aprendizado: 1.0,
     };
     let c_bt = caminho_fonte(pasta_dados, chave, Fonte::Backtest);
     let c_dm = caminho_fonte(pasta_dados, chave, Fonte::Demo);
@@ -284,6 +287,12 @@ pub fn abrir(pasta_dados: &Path, pasta_pacote: &Path, chave: &str, amb: Ambiente
 }
 
 impl Agente {
+    /// Peso `w` da atualização do Q feita na próxima `decidir` (e nas seguintes, até nova chamada):
+    /// alfa efetivo = `alfa * w`. `w` não finito ou fora de (0, 1] vale 1. Só afeta quem aprende.
+    pub fn definir_peso_aprendizado(&mut self, w: f64) {
+        self.peso_aprendizado = if w.is_finite() && w > 0.0 && w <= 1.0 { w } else { 1.0 };
+    }
+
     fn aprende(&self) -> bool {
         matches!(self.amb, Ambiente::Aprender | Ambiente::Treino | Ambiente::Demo)
     }
@@ -451,7 +460,7 @@ impl Agente {
         let r = self.recompensa_pendente.take().unwrap_or(0.0);
         if let Some((l0, s0, a0)) = self.pendente.take() {
             let max_prox = max_valido(self.tabela_decisao(), lado, s);
-            let (alfa, gama) = (self.c.alfa, self.c.gama);
+            let (alfa, gama) = (self.c.alfa * self.peso_aprendizado, self.c.gama);
             if let Some(e) = self.aprendiz_mut() {
                 e.tabela.atualizar(l0, s0, a0, r, max_prox, alfa, gama);
             }

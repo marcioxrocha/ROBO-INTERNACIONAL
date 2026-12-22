@@ -85,6 +85,17 @@ impl Dados {
             m.spread_pts = 0.0;
         }
     }
+
+    /// Só as barras e M1 com `inicio <= tempo < fim`; config, ponto e stops iguais.
+    pub fn recortar(&self, inicio: i64, fim: i64) -> Dados {
+        Dados {
+            config: self.config.clone(),
+            ponto: self.ponto,
+            stops_pts: self.stops_pts,
+            barras: self.barras.iter().filter(|b| b.tempo >= inicio && b.tempo < fim).copied().collect(),
+            m1: self.m1.iter().filter(|m| m.tempo >= inicio && m.tempo < fim).copied().collect(),
+        }
+    }
 }
 
 /// Métricas de uma época (um período, um cenário). `pct_dias_com_trade` e `acerto` em %.
@@ -298,6 +309,38 @@ pub fn carregar(pasta_csv: &Path, chave: &str) -> Result<Dados, String> {
     Ok(Dados { config, ponto, stops_pts: stops, barras, m1 })
 }
 
+/// Junta o histórico de várias pastas (cada uma lida como em `carregar`) numa série só, em ordem
+/// de tempo. Todas precisam ter o mesmo hash de config e o mesmo ponto; `stops_pts` = o maior.
+/// Tempo repetido entre pastas: fica a primeira ocorrência (pasta que veio antes na lista).
+pub fn carregar_varias(pastas: &[&Path], chave: &str) -> Result<Dados, String> {
+    let mut acc: Option<(Dados, String)> = None;
+    for p in pastas {
+        let d = carregar(p, chave)?;
+        let nome = p.display().to_string();
+        match acc.as_mut() {
+            None => acc = Some((d, nome)),
+            Some((a, nome_a)) => {
+                if a.config.hash() != d.config.hash() {
+                    return Err(format!("#config diferente entre {} e {}", nome_a, nome));
+                }
+                if a.ponto != d.ponto {
+                    return Err(format!("#ponto diferente entre {} ({}) e {} ({})", nome_a, a.ponto, nome, d.ponto));
+                }
+                a.stops_pts = a.stops_pts.max(d.stops_pts);
+                a.barras.extend(d.barras);
+                a.m1.extend(d.m1);
+            }
+        }
+    }
+    let (mut dd, _) = acc.ok_or_else(|| "nenhuma pasta de CSV informada".to_string())?;
+    // ordenação estável: em empate, a ocorrência da pasta anterior fica na frente e a repetida cai
+    dd.barras.sort_by_key(|b| b.tempo);
+    dd.barras.dedup_by_key(|b| b.tempo);
+    dd.m1.sort_by_key(|m| m.tempo);
+    dd.m1.dedup_by_key(|m| m.tempo);
+    Ok(dd)
+}
+
 // ---------------------------------------------------------------- simulação
 
 #[derive(Clone, Copy)]
@@ -370,7 +413,18 @@ fn informar(ag: &mut Agente, f: Fechado, r: &mut ResumoEpoca) {
 /// posição no último fechamento, credita o último passo e encerra o episódio. Não grava: quem
 /// chama faz `salvar()`. Erro ao escrever o log de decisões: para de logar, termina a época (o
 /// agente fica consistente) e devolve o primeiro erro.
-pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn Write>) -> std::io::Result<ResumoEpoca> {
+pub fn rodar_epoca(ag: &mut Agente, d: &Dados, log_decisoes: Option<&mut dyn Write>) -> std::io::Result<ResumoEpoca> {
+    rodar_epoca_ponderada(ag, d, &|_| 1.0, log_decisoes)
+}
+
+/// Como `rodar_epoca`, mas antes de cada decisão pede `peso(tempo da barra de decisão)` e o passa ao
+/// agente (`definir_peso_aprendizado`): a atualização do Q desse passo usa `alfa * peso`.
+pub fn rodar_epoca_ponderada(
+    ag: &mut Agente,
+    d: &Dados,
+    peso: &dyn Fn(i64) -> f64,
+    mut log_decisoes: Option<&mut dyn Write>,
+) -> std::io::Result<ResumoEpoca> {
     let mut res = ResumoEpoca::default();
     let n = d.barras.len();
     if n == 0 {
@@ -393,6 +447,7 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
         let mut obs = d.barras[k - 1].obs();
         obs.dia = dia_de(bar.tempo) as f64;
         let lado = pos.map_or(SEM_POSICAO, |p| p.lado);
+        ag.definir_peso_aprendizado(peso(bar.tempo));
         let dec = ag.decidir(&obs, lado);
         if erro_log.is_none() {
             if let Some(w) = log_decisoes.as_mut() {
@@ -463,6 +518,7 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
     // credita a recompensa ao último passo; a ação escolhida é descartada
     let mut obs_ult = ult.obs();
     obs_ult.dia = dia_de(ult.tempo) as f64;
+    ag.definir_peso_aprendizado(peso(ult.tempo));
     let _ = ag.decidir(&obs_ult, SEM_POSICAO);
     ag.fim_de_episodio();
     match erro_log {
@@ -1135,5 +1191,151 @@ mod testes {
         let sem_perda = ResumoEpoca { trades: 1, trades_r: vec![(1, 1.0)], ..Default::default() };
         assert!(metricas(&sem_perda, &dd).pf.is_infinite());
         assert_eq!(metricas(&ResumoEpoca::default(), &dd).pf, 0.0);
+    }
+
+    // ---- várias pastas, recorte e peso ----
+
+    fn linha_barra(t: i64, spread: f64) -> String {
+        format!("{};100;101;99;100.5;{};100;100;22;1;1;50;110;90\n", t, spread)
+    }
+
+    fn linha_m1(t: i64) -> String {
+        format!("{};100;101;99;100.5;2\n", t)
+    }
+
+    /// Pasta com as barras e M1 dos tempos dados (spread das barras escolhido por quem chama).
+    fn pasta_tempos(nome: &str, c: &Config, tempos: &[i64], spread: f64) -> PathBuf {
+        let d = pasta(nome);
+        let b: String = tempos.iter().map(|&t| linha_barra(t, spread)).collect();
+        let m1: String = tempos.iter().map(|&t| linha_m1(t)).collect();
+        escreve(&d, &format!("{}{}", cabecalho(c), b), &m1);
+        d
+    }
+
+    #[test]
+    fn carregar_varias_pastas_junta_em_ordem() {
+        let c = Config::default();
+        let a = pasta_tempos("varias_a", &c, &[900, 1800], 2.0);
+        let b = pasta_tempos("varias_b", &c, &[2700, 3600], 2.0);
+        // a pasta mais nova vem primeiro na lista: o resultado sai em ordem de tempo
+        let dd = carregar_varias(&[b.as_path(), a.as_path()], K).unwrap();
+        let tb: Vec<i64> = dd.barras.iter().map(|x| x.tempo).collect();
+        let tm: Vec<i64> = dd.m1.iter().map(|x| x.tempo).collect();
+        assert_eq!(tb, vec![900, 1800, 2700, 3600]);
+        assert_eq!(tm, vec![900, 1800, 2700, 3600]);
+        assert_eq!(dd.config.hash(), c.hash());
+        assert_eq!(dd.ponto, 0.25);
+        let _ = std::fs::remove_dir_all(&a);
+        let _ = std::fs::remove_dir_all(&b);
+    }
+
+    #[test]
+    fn carregar_varias_pastas_sem_duplicar() {
+        let c = Config::default();
+        let a = pasta_tempos("dup_a", &c, &[900, 1800], 2.0);
+        let b = pasta_tempos("dup_b", &c, &[1800, 2700], 9.0);
+        let dd = carregar_varias(&[a.as_path(), b.as_path()], K).unwrap();
+        let tb: Vec<i64> = dd.barras.iter().map(|x| x.tempo).collect();
+        assert_eq!(tb, vec![900, 1800, 2700]);
+        // fica a primeira ocorrência (da pasta que veio antes na lista)
+        assert_eq!(dd.barras[1].spread_pts, 2.0);
+        assert_eq!(dd.barras[2].spread_pts, 9.0);
+        assert_eq!(dd.m1.len(), 3);
+        let _ = std::fs::remove_dir_all(&a);
+        let _ = std::fs::remove_dir_all(&b);
+    }
+
+    #[test]
+    fn carregar_varias_pastas_hash_diferente() {
+        let a = pasta_tempos("hash_a", &Config::default(), &[900, 1800], 2.0);
+        let outra = Config { adx_tendencia: 26.0, ..Config::default() };
+        let b = pasta_tempos("hash_b", &outra, &[2700, 3600], 2.0);
+        let e = carregar_varias(&[a.as_path(), b.as_path()], K).err().unwrap_or_default();
+        assert!(e.contains("hash_a") && e.contains("hash_b"), "{}", e);
+        assert!(carregar_varias(&[], K).is_err());
+        let _ = std::fs::remove_dir_all(&a);
+        let _ = std::fs::remove_dir_all(&b);
+    }
+
+    #[test]
+    fn recortar_respeita_limites() {
+        let bs: Vec<Barra> = (0..6).map(|i| b(i * 900, 100.0, 101.0, 99.0, 100.0, 2.0)).collect();
+        let ms: Vec<BarraM1> = (0..12).map(|i| m(i * 450, 100.0, 101.0, 99.0, 100.0, 2.0)).collect();
+        let mut dd = dados(bs, ms);
+        dd.stops_pts = 7.0;
+        let r = dd.recortar(900, 2700);
+        let tb: Vec<i64> = r.barras.iter().map(|x| x.tempo).collect();
+        assert_eq!(tb, vec![900, 1800]);
+        assert_eq!(r.m1.first().unwrap().tempo, 900);
+        assert_eq!(r.m1.last().unwrap().tempo, 2250);
+        assert_eq!((r.ponto, r.stops_pts, r.config.hash()), (0.25, 7.0, dd.config.hash()));
+        assert!(dd.recortar(10_000, 20_000).barras.is_empty());
+        assert!(dd.recortar(2700, 900).barras.is_empty());
+    }
+
+    fn tres_barras() -> Dados {
+        // compra na barra 1 e perde 1R no SL (mesma M1 do teste sl_antes_tp)
+        dados(
+            vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 103.0, 99.0, 100.0, 2.0)],
+            vec![m(900, 100.0, 103.0, 99.0, 100.0, 2.0)],
+        )
+    }
+
+    #[test]
+    fn peso_um_igual_ao_treino_atual() {
+        let dd = tres_barras();
+        let d1 = pasta("peso_um_a");
+        let d2 = pasta("peso_um_b");
+        let mut a1 = agente(&d1, &[(0, COMPRAR), (1, MANTER)]);
+        let mut a2 = agente(&d2, &[(0, COMPRAR), (1, MANTER)]);
+        let r1 = rodar_epoca(&mut a1, &dd, None).unwrap();
+        let r2 = rodar_epoca_ponderada(&mut a2, &dd, &|_| 1.0, None).unwrap();
+        assert_eq!(r1, r2);
+        assert_eq!(salvo(&mut a1, &d1).tabela, salvo(&mut a2, &d2).tabela);
+        drop(a1);
+        drop(a2);
+        let _ = std::fs::remove_dir_all(&d1);
+        let _ = std::fs::remove_dir_all(&d2);
+    }
+
+    #[test]
+    fn peso_meio_reduz_atualizacao() {
+        let dd = tres_barras();
+        let s0 = estado(&dd.barras[0].obs(), &dd.config) as usize;
+        let q_final = |nome: &str, w: f64| {
+            let d = pasta(nome);
+            let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+            let pedidos = std::cell::RefCell::new(Vec::new());
+            rodar_epoca_ponderada(&mut ag, &dd, &|t| { pedidos.borrow_mut().push(t); w }, None).unwrap();
+            // o peso é pedido pelo tempo da barra de decisão (k = 1) e da barra final
+            assert!(pedidos.borrow().contains(&900), "{:?}", pedidos.borrow());
+            let q = salvo(&mut ag, &d).tabela.q[0][s0][COMPRAR as usize];
+            drop(ag);
+            let _ = std::fs::remove_dir_all(&d);
+            q
+        };
+        let d1 = q_final("peso_w1", 1.0) - 10.0;
+        let d05 = q_final("peso_w05", 0.5) - 10.0;
+        assert!(d1.abs() > 1e-6, "sem atualizacao: {}", d1);
+        assert!((d05 - d1 * 0.5).abs() < 1e-9, "w=1: {}, w=0,5: {}", d1, d05);
+    }
+
+    #[test]
+    fn peso_invalido_vale_um() {
+        let dd = tres_barras();
+        let d1 = pasta("peso_inv_a");
+        let mut a1 = agente(&d1, &[(0, COMPRAR), (1, MANTER)]);
+        rodar_epoca(&mut a1, &dd, None).unwrap();
+        let ref_t = salvo(&mut a1, &d1).tabela;
+        drop(a1);
+        for w in [0.0, -1.0, 2.0, f64::NAN, f64::INFINITY] {
+            let d = pasta("peso_inv_b");
+            let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+            rodar_epoca_ponderada(&mut ag, &dd, &|_| w, None).unwrap();
+            assert_eq!(salvo(&mut ag, &d).tabela, ref_t, "w = {}", w);
+            drop(ag);
+            let _ = std::fs::remove_dir_all(&d);
+        }
+        let _ = std::fs::remove_dir_all(&d1);
     }
 }
