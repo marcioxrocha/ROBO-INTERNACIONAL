@@ -349,14 +349,8 @@ fn executar(args: Vec<String>) -> R<()> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // A thread principal do Windows tem 1 MB; o Agente guarda várias tabelas Q inline e, no build
-    // de depuração, as cópias temporárias passam disso. Roda o comando numa thread com 32 MB.
-    let r = std::thread::Builder::new()
-        .stack_size(32 << 20)
-        .spawn(move || executar(args))
-        .map_err(|e| falha(format!("nao foi possivel criar a thread: {}", e)))
-        .and_then(|h| h.join().unwrap_or_else(|_| Err(falha("erro interno (panic)"))));
-    if let Err(f) = r {
+    // As tabelas Q ficam no heap: roda direto na thread principal (pilha de 1 MB no Windows).
+    if let Err(f) = executar(args) {
         eprintln!("erro: {}", f.msg);
         std::process::exit(f.codigo);
     }

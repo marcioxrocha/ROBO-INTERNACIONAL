@@ -14,15 +14,17 @@ pub const SEM_POSICAO: u8 = 0;
 pub const COMPRADO: u8 = 1;
 pub const VENDIDO: u8 = 2;
 
+/// Valores ficam no heap (`Box`): a thread de uma EA no MT5 pode ter pilha pequena e o `Agente`
+/// carrega várias tabelas. A indexação `t.q[l][s][a]` é a mesma (deref).
 #[derive(Clone, PartialEq, Debug)]
 pub struct Tabela {
-    pub q: [[[f64; 4]; 100]; 3],
-    pub n: [[[u32; 4]; 100]; 3],
+    pub q: Box<[[[f64; 4]; 100]; 3]>,
+    pub n: Box<[[[u32; 4]; 100]; 3]>,
 }
 
 impl Tabela {
     pub fn nova() -> Tabela {
-        Tabela { q: [[[0.0; 4]; 100]; 3], n: [[[0; 4]; 100]; 3] }
+        Tabela { q: Box::new([[[0.0; 4]; 100]; 3]), n: Box::new([[[0; 4]; 100]; 3]) }
     }
 
     /// `q += alfa*(r + gama*max_prox - q)`; `n` sobe saturando. Exige `lado <= 2`, `s <= 99`, `a <= 3`.

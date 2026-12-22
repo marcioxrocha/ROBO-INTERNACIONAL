@@ -670,6 +670,12 @@ mod testes {
         assert_eq!(std::mem::size_of::<Status>(), 8 * 8);
     }
 
+    /// A thread de uma EA no MT5 pode ter pilha pequena: as tabelas ficam no heap.
+    #[test]
+    fn agente_cabe_na_pilha() {
+        assert!(std::mem::size_of::<Agente>() < 4096, "Agente tem {} bytes", std::mem::size_of::<Agente>());
+    }
+
     #[test]
     fn helper_obs_cobre_todos_os_estados() {
         for s in 0..100 {
