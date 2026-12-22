@@ -43,15 +43,19 @@ fn ok(o: &Output) {
 /// Gera `<chave>_barras.csv` e `<chave>_m1.csv`: passeio aleatório em torno de 100, 15 M1 por
 /// barra (algumas barras sem M1), indicadores válidos variados (cobrem vários regimes).
 fn gerar_csv(dir: &Path, c: &Config, n: usize) {
+    gerar_csv_passo(dir, c, n, T0, 900);
+}
+
+/// Como `gerar_csv`, com o tempo da primeira barra e o intervalo entre barras à escolha.
+fn gerar_csv_passo(dir: &Path, c: &Config, n: usize, t0: i64, passo: i64) {
     std::fs::create_dir_all(dir).unwrap();
     let mut r = Rng(42);
     let v: Vec<String> = c.para_vec().iter().map(|x| format!("{}", x)).collect();
     let mut barras = format!("#config={}\n#ponto=0.01\n", v.join(";"));
     let mut m1 = String::new();
     let mut p = 100.0_f64;
-    let t0 = T0;
     for i in 0..n {
-        let t = t0 + i as i64 * 900;
+        let t = t0 + i as i64 * passo;
         let (o, mut h, mut l) = (p, p, p);
         let spread = 5.0 + (r.proximo_u64() % 10) as f64;
         let sem_m1 = i % 37 == 5;
@@ -437,5 +441,207 @@ fn varrer_tetos_so_inteiros_nao_negativos() {
             assert!(erro(&o).contains("--tetos"), "{}", erro(&o));
         }
     }
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+// ---------------------------------------------------------------- mensal
+
+/// 2024-10-01 00:00 (UTC); 8 barras por dia, 182 dias = outubro/2024 a março/2025.
+const T_OUT24: i64 = 1_727_740_800;
+const PASSO_3H: i64 = 10_800;
+const BARRAS_6_MESES: usize = 182 * 8;
+/// Outubro a dezembro de 2024: as barras antes de 2025-01.
+const BARRAS_ATE_DEZ: usize = 92 * 8;
+
+fn cfg_mensal() -> Config {
+    let mut c = Config::default();
+    c.pausa_ativa = 0.0;
+    c.pausa_aprender = 0.0;
+    c
+}
+
+fn csv_6_meses(raiz: &Path) -> PathBuf {
+    let csv = raiz.join("csv");
+    gerar_csv_passo(&csv, &cfg_mensal(), BARRAS_6_MESES, T_OUT24, PASSO_3H);
+    csv
+}
+
+fn cenarios(raiz: &Path, linhas: &[&str]) -> PathBuf {
+    cenarios_em(raiz, "cenarios.csv", linhas)
+}
+
+fn cenarios_em(raiz: &Path, nome: &str, linhas: &[&str]) -> PathBuf {
+    let p = raiz.join(nome);
+    std::fs::write(&p, format!("nome;ksl;ktp;limiar;teto\n{}\n", linhas.join("\n"))).unwrap();
+    p
+}
+
+fn mensal(csv: &Path, cen: &Path, saida_csv: &Path, extra: &[&str]) -> Output {
+    let mut a = vec![
+        "mensal", "--csv", s(csv), "--chave", K, "--cenarios", s(cen), "--saida", s(saida_csv),
+    ];
+    a.extend(extra);
+    qlearn(&a)
+}
+
+fn campos(l: &str) -> Vec<&str> {
+    l.split(';').collect()
+}
+
+const CAB_MENSAL: &str =
+    "janela;cenario;mes;custo;trades;dias;trades_dia;soma_r;pf;acerto;max_perdas;meses_janela;pct_meses_positivos";
+
+#[test]
+fn mensal_gera_linhas() {
+    let raiz = pasta("mensal");
+    let csv = csv_6_meses(&raiz);
+    let cen = cenarios(&raiz, &["a;1;2;0;0", "b;1;2;0.5;1", "c;1.5;2;0;0"]);
+    let (out, trab) = (raiz.join("m.csv"), raiz.join("trab"));
+    let o = mensal(
+        &csv, &cen, &out,
+        &["--inicio", "2025-01", "--fim", "2025-03", "--janelas", "1,peso", "--epocas", "1", "--trabalho", s(&trab)],
+    );
+    ok(&o);
+    let t = std::fs::read_to_string(&out).unwrap();
+    let linhas: Vec<&str> = t.lines().collect();
+    // 2 janelas x 3 cenários x 3 meses x 2 custos + 2 x 3 x 2 TOTAL + cabeçalho
+    assert_eq!(linhas.len(), 1 + 36 + 12, "{}", t);
+    assert_eq!(linhas[0], CAB_MENSAL);
+    for l in &linhas[1..] {
+        assert_eq!(campos(l).len(), 13, "{}", l);
+    }
+    let mensais: Vec<Vec<&str>> = linhas[1..].iter().map(|l| campos(l)).filter(|c| c[2] != "TOTAL").collect();
+    let totais: Vec<Vec<&str>> = linhas[1..].iter().map(|l| campos(l)).filter(|c| c[2] == "TOTAL").collect();
+    assert_eq!((mensais.len(), totais.len()), (36, 12));
+    assert!(mensais.iter().all(|c| c[12].is_empty() && !c[11].is_empty()));
+    for tot in &totais {
+        let parte: Vec<&Vec<&str>> =
+            mensais.iter().filter(|c| c[0] == tot[0] && c[1] == tot[1] && c[3] == tot[3]).collect();
+        assert_eq!(parte.len(), 3);
+        let soma = |i: usize| parte.iter().map(|c| c[i].parse::<u32>().unwrap()).sum::<u32>();
+        assert_eq!(tot[4].parse::<u32>().unwrap(), soma(4), "trades {:?}", tot);
+        assert_eq!(tot[5].parse::<u32>().unwrap(), soma(5), "dias {:?}", tot);
+        let pos = parte.iter().filter(|c| c[7].parse::<f64>().unwrap() > 0.0).count() as f64;
+        let pct: f64 = tot[12].parse().unwrap();
+        assert!((pct - pos / 3.0 * 100.0).abs() < 0.001, "{:?} pos {}", tot, pos);
+        let r: f64 = tot[7].parse().unwrap();
+        let rs: f64 = parte.iter().map(|c| c[7].parse::<f64>().unwrap()).sum();
+        assert!((r - rs).abs() < 0.0005 * 3.0, "{:?}", tot);
+    }
+    // os dois cenários de mesmo (ksl, ktp) compartilham a tabela do mês
+    assert!(trab.join("1").join("1_2").join("2025-01").is_dir());
+    assert!(trab.join("peso").join("1.5_2").join("2025-03").is_dir());
+    assert!(!trab.join("1").join("a").exists());
+    assert!(!erro(&o).trim().is_empty(), "progresso no stderr");
+    // meses de 2025: 31, 28, 31 dias de 8 barras
+    let dias: Vec<u32> = mensais.iter().filter(|c| c[0] == "1" && c[1] == "a" && c[3] == "sem").map(|c| c[5].parse().unwrap()).collect();
+    assert_eq!(dias, vec![31, 28, 31]);
+
+    // cenário inválido e trabalho existente: exit 1
+    let ruim = cenarios_em(&raiz, "ruim1.csv", &["a;0;2;0;0"]);
+    let o = mensal(&csv, &ruim, &out, &["--inicio", "2025-01", "--fim", "2025-01", "--janelas", "1", "--epocas", "1"]);
+    assert_eq!(o.status.code(), Some(1), "{}", erro(&o));
+    let ruim = cenarios_em(&raiz, "ruim2.csv", &["a;1;2;0;1.5"]);
+    let o = mensal(&csv, &ruim, &out, &["--inicio", "2025-01", "--fim", "2025-01", "--janelas", "1", "--epocas", "1"]);
+    assert_eq!(o.status.code(), Some(1), "{}", erro(&o));
+    let base = ["--inicio", "2025-01", "--fim", "2025-01", "--janelas", "1", "--epocas", "1", "--trabalho", s(&trab)];
+    let o = mensal(&csv, &cen, &out, &base);
+    assert_eq!(o.status.code(), Some(1), "{}", erro(&o));
+    assert!(erro(&o).contains("--continuar"), "{}", erro(&o));
+    let mut com = base.to_vec();
+    com.push("--continuar");
+    ok(&mensal(&csv, &cen, &out, &com));
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn mensal_nao_treina_no_mes_avaliado() {
+    let raiz = pasta("mensal_nt");
+    let csv = csv_6_meses(&raiz);
+    let cen = cenarios(&raiz, &["a;1;2;0;0"]);
+    let (out, trab) = (raiz.join("m.csv"), raiz.join("trab"));
+    ok(&mensal(
+        &csv, &cen, &out,
+        &["--inicio", "2025-01", "--fim", "2025-02", "--janelas", "3,12", "--epocas", "2", "--trabalho", s(&trab)],
+    ));
+    // referência: treinar só com as barras de out-dez/2024 (o prefixo do mesmo CSV)
+    let pref = raiz.join("prefixo");
+    gerar_csv_passo(&pref, &cfg_mensal(), BARRAS_ATE_DEZ, T_OUT24, PASSO_3H);
+    let ref_dados = raiz.join("ref");
+    ok(&treinar(&ref_dados, &pref, 2));
+    let e_ref = estado(&ref_dados);
+    let jan3 = estado(&trab.join("3").join("1_2").join("2025-01"));
+    assert_eq!(jan3.tabela, e_ref.tabela, "o treino de jan/2025 só pode ver barras < 2025-01");
+    assert_eq!(jan3.rng, e_ref.rng);
+    assert_eq!(jan3.episodios_offline, e_ref.episodios_offline);
+    assert!(e_ref.episodios_offline > 0);
+    // a janela de 12 meses de janeiro é cortada no início do histórico: mesma tabela
+    assert_eq!(estado(&trab.join("12").join("1_2").join("2025-01")).tabela, e_ref.tabela);
+    // fevereiro (janela 3) viu janeiro, então a tabela é outra
+    assert_ne!(estado(&trab.join("3").join("1_2").join("2025-02")).tabela, e_ref.tabela);
+
+    let t = std::fs::read_to_string(&out).unwrap();
+    let mj = |janela: &str, mes: &str| -> String {
+        let l = t.lines().map(campos).find(|c| c[0] == janela && c[2] == mes && c[3] == "com").unwrap();
+        l[11].to_string()
+    };
+    assert_eq!((mj("3", "2025-01").as_str(), mj("3", "2025-02").as_str()), ("3", "3"));
+    // 12 meses: out-dez (3) para janeiro; out-jan (4) para fevereiro; o mês avaliado nunca conta
+    assert_eq!((mj("12", "2025-01").as_str(), mj("12", "2025-02").as_str()), ("3", "4"));
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn janela_maior_que_historico() {
+    let raiz = pasta("mensal_jm");
+    let csv = csv_6_meses(&raiz);
+    let cen = cenarios(&raiz, &["a;1;2;0;0"]);
+    let out = raiz.join("m.csv");
+    // abril e maio de 2025 não têm barras: pulados com aviso
+    let o = mensal(&csv, &cen, &out, &["--inicio", "2025-01", "--fim", "2025-05", "--janelas", "12", "--epocas", "1"]);
+    ok(&o);
+    let t = std::fs::read_to_string(&out).unwrap();
+    let linhas: Vec<Vec<&str>> = t.lines().skip(1).map(campos).collect();
+    assert_eq!(linhas.len(), 3 * 2 + 2, "{}", t);
+    let mj: Vec<&str> = linhas.iter().filter(|c| c[3] == "com" && c[2] != "TOTAL").map(|c| c[11]).collect();
+    assert_eq!(mj, vec!["3", "4", "5"], "meses reais cobertos, não 12");
+    assert!(linhas.iter().all(|c| c[2] != "2025-04" && c[2] != "2025-05"));
+    let e = erro(&o);
+    assert!(e.contains("aviso") && e.contains("2025-04") && e.contains("2025-05"), "{}", e);
+    // TOTAL: 3 meses avaliados (os pulados não contam)
+    let tot = linhas.iter().find(|c| c[2] == "TOTAL" && c[3] == "com").unwrap();
+    let p: f64 = tot[12].parse().unwrap();
+    assert!([0.0, 100.0 / 3.0, 200.0 / 3.0, 100.0].iter().any(|v| (v - p).abs() < 0.001), "{}", p);
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn mensal_fixa_reaproveita_tabela() {
+    let raiz = pasta("mensal_fx");
+    let csv = csv_6_meses(&raiz);
+    let cen = cenarios(&raiz, &["a;1;2;0;0"]);
+    let (out, trab) = (raiz.join("m.csv"), raiz.join("trab"));
+    ok(&mensal(
+        &csv, &cen, &out,
+        &[
+            "--inicio", "2025-01", "--fim", "2025-03", "--janelas", "3,fixa", "--fixa-ate", "2025-01", "--epocas", "3",
+            "--epocas-fixa", "3", "--trabalho", s(&trab),
+        ],
+    ));
+    let fixa = trab.join("fixa").join("1_2");
+    let e = estado(&fixa);
+    let jan3 = estado(&trab.join("3").join("1_2").join("2025-01"));
+    assert!(e.episodios_offline > 0);
+    assert_eq!(e.episodios_offline, jan3.episodios_offline, "treinada uma vez, com --epocas-fixa épocas");
+    assert_eq!(e.rng, jan3.rng);
+    // sem uma tabela por mês
+    assert!(!fixa.join("2025-01").exists() && !fixa.join("2025-02").exists());
+    assert_eq!(std::fs::read_dir(trab.join("fixa")).unwrap().count(), 1);
+    // mesmos dados (out-dez/2024) e épocas que a janela de 3 meses de janeiro: mesma tabela
+    assert_eq!(e.tabela, jan3.tabela);
+    let t = std::fs::read_to_string(&out).unwrap();
+    let f: Vec<Vec<&str>> = t.lines().skip(1).map(campos).filter(|c| c[0] == "fixa").collect();
+    assert_eq!(f.len(), 3 * 2 + 2, "{}", t);
+    assert!(f.iter().filter(|c| c[2] != "TOTAL").all(|c| c[11] == "3"), "meses do período de treino da fixa");
     let _ = std::fs::remove_dir_all(&raiz);
 }

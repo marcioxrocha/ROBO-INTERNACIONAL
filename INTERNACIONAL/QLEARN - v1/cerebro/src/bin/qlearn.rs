@@ -6,19 +6,23 @@ use qlearn_cerebro::arquivo::{caminho_fonte, chave_valida, ler, ErroArq};
 use qlearn_cerebro::fonte::{EstadoFonte, Fonte};
 use qlearn_cerebro::pacote::{desempacotar, empacotar, ler_pacote};
 use qlearn_cerebro::regime::NOMES_REGIME;
-use qlearn_cerebro::sim::{carregar, metricas, rodar_epoca, Dados, ResumoEpoca};
+use qlearn_cerebro::config::Config;
+use qlearn_cerebro::sim::{carregar, carregar_varias, metricas, rodar_epoca, rodar_epoca_ponderada, Dados, Metricas, ResumoEpoca};
 use qlearn_cerebro::tabela::{combinar, ACOES, ESTADOS, LADOS};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 const USO: &str = "uso:
   qlearn treinar --dados <pasta> --csv <pasta> --chave <k> --epocas <N> [--sem-spread] [--log-decisoes <arq>]
   qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--sem-spread] [--log-decisoes <arq>]
   qlearn varrer --csv <pasta> [--csv-aval <pasta>] --chave <k> --epocas <N> --ksl <lista> --ktp <lista>
                 --limiares <lista> --tetos <lista> [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
+  qlearn mensal --csv <pasta>[,<pasta>...] --chave <k> --inicio AAAA-MM --fim AAAA-MM --janelas <lista|peso|fixa>
+                --epocas <N> --cenarios <arq> [--meia-vida <meses>] [--fixa-ate AAAA-MM] [--epocas-fixa <N>]
+                [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
   qlearn inspecionar --dados <pasta> --chave <k> [--pacote <arq>] [--peso-demo 3] --saida <csv>
   qlearn empacotar --dados <pasta> --chave <k> --destino <pasta>
   qlearn desempacotar --pacote <arq> --dados <pasta> [--substituir]";
@@ -265,6 +269,35 @@ fn avaliar_cenario(pasta: &Path, chave: &str, d: &Dados) -> R<ResumoEpoca> {
     rodar_epoca(&mut ag, d, None).map_err(erro_log)
 }
 
+/// Treina (tabela nova, ou somando à que já está em `pasta`) `epocas` épocas de `d` com a config `c`
+/// e deixa o arquivo fechado. `peso`: peso de aprendizado por tempo da barra (`None` = 1 em tudo).
+fn treinar_tabela(
+    pasta: &Path,
+    chave: &str,
+    c: Config,
+    d: &mut Dados,
+    epocas: u32,
+    peso: Option<&dyn Fn(i64) -> f64>,
+) -> R<()> {
+    std::fs::create_dir_all(pasta).map_err(|e| falha(format!("{}: {}", pasta.display(), e)))?;
+    d.config = c;
+    conferir_hash(&caminho_fonte(pasta, chave, Fonte::Backtest), c.hash())?;
+    let mut ag = abrir(pasta, pasta, chave, Ambiente::Treino, c).map_err(falha_agente)?;
+    if ag.status().gravando != 1.0 {
+        return Err(falha(format!("{} em uso por outro processo", pasta.display())));
+    }
+    for _ in 0..epocas {
+        match peso {
+            Some(w) => rodar_epoca_ponderada(&mut ag, d, w, None),
+            None => rodar_epoca(&mut ag, d, None),
+        }
+        .map_err(erro_log)?;
+        ag.salvar().map_err(falha_arq)?;
+    }
+    // a tabela precisa estar fechada (arquivo liberado) antes de avaliar
+    ag.fechar().map_err(falha_arq)
+}
+
 fn varrer(args: &[String]) -> R<()> {
     let a = Args::ler(
         args,
@@ -376,20 +409,8 @@ fn varrer_tudo(
             c.limiar_entrada = 0.0;
             c.max_trades_dia = 0.0;
             let pasta = trabalho.join(format!("{}_{}", ksl, ktp));
-            std::fs::create_dir_all(&pasta).map_err(|e| falha(format!("{}: {}", pasta.display(), e)))?;
             eprintln!("[{}/{}] ksl {} ktp {}: treinando {} epocas", n, total, ksl, ktp, epocas);
-            apr.config = c;
-            conferir_hash(&caminho_fonte(&pasta, chave, Fonte::Backtest), c.hash())?;
-            let mut ag = abrir(&pasta, &pasta, chave, Ambiente::Treino, c).map_err(falha_agente)?;
-            if ag.status().gravando != 1.0 {
-                return Err(falha(format!("{} em uso por outro processo", pasta.display())));
-            }
-            for _ in 0..epocas {
-                rodar_epoca(&mut ag, apr, None).map_err(erro_log)?;
-                ag.salvar().map_err(falha_arq)?;
-            }
-            // a tabela precisa estar fechada (arquivo liberado) antes de avaliar
-            ag.fechar().map_err(falha_arq)?;
+            treinar_tabela(&pasta, chave, c, apr, epocas, None)?;
 
             for &limiar in limiares {
                 for &teto in tetos {
@@ -433,6 +454,528 @@ fn varrer_tudo(
     }
     eprintln!("varredura concluida: {}", saida.display());
     w.flush().map_err(erro_s)
+}
+
+// ---------------------------------------------------------------- datas
+
+/// Dias desde 1970-01-01 do dia civil `a-m-d` (calendário gregoriano; algoritmo de Howard Hinnant).
+fn dias_do_civil(a: i64, m: i64, d: i64) -> i64 {
+    let a = if m <= 2 { a - 1 } else { a };
+    let era = a.div_euclid(400);
+    let yoe = a - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Inverso de `dias_do_civil`: (ano, mês, dia).
+fn civil_dos_dias(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+}
+
+/// Segundos Unix do dia 1 do mês, às 00:00.
+fn inicio_do_mes(ano: i64, mes: i64) -> i64 {
+    dias_do_civil(ano, mes, 1) * 86_400
+}
+
+/// (ano, mês) do instante `tempo` (segundos Unix).
+fn mes_de(tempo: i64) -> (i64, i64) {
+    let (a, m, _) = civil_dos_dias(tempo.div_euclid(86_400));
+    (a, m)
+}
+
+/// Soma `n` meses (pode ser negativo) a (ano, mês).
+fn somar_meses(ano: i64, mes: i64, n: i64) -> (i64, i64) {
+    let t = ano * 12 + (mes - 1) + n;
+    (t.div_euclid(12), t.rem_euclid(12) + 1)
+}
+
+/// `AAAA-MM` → (ano, mês).
+fn ler_mes(txt: &str, opcao: &str) -> R<(i64, i64)> {
+    let ruim = || uso(format!("valor invalido para {}: '{}' (esperado AAAA-MM)", opcao, txt));
+    let (a, m) = txt.trim().split_once('-').ok_or_else(ruim)?;
+    if a.len() != 4 || m.len() != 2 {
+        return Err(ruim());
+    }
+    match (a.parse::<i64>(), m.parse::<i64>()) {
+        (Ok(a), Ok(m)) if (1970..=2200).contains(&a) && (1..=12).contains(&m) => Ok((a, m)),
+        _ => Err(ruim()),
+    }
+}
+
+fn nome_mes((a, m): (i64, i64)) -> String {
+    format!("{:04}-{:02}", a, m)
+}
+
+// ---------------------------------------------------------------- mensal
+
+const CABECALHO_MENSAL: &str =
+    "janela;cenario;mes;custo;trades;dias;trades_dia;soma_r;pf;acerto;max_perdas;meses_janela;pct_meses_positivos";
+
+/// Segundos de um mês médio (30,4375 dias), a unidade de idade do `peso`.
+const SEGUNDOS_MES_MEDIO: f64 = 30.4375 * 86_400.0;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Janela {
+    Meses(u32),
+    Peso,
+    Fixa,
+}
+
+impl Janela {
+    fn nome(&self) -> String {
+        match self {
+            Janela::Meses(n) => n.to_string(),
+            Janela::Peso => "peso".to_string(),
+            Janela::Fixa => "fixa".to_string(),
+        }
+    }
+}
+
+struct Cenario {
+    nome: String,
+    ksl: f64,
+    ktp: f64,
+    limiar: f64,
+    teto: f64,
+}
+
+fn ler_janelas(txt: &str) -> R<Vec<Janela>> {
+    let mut out: Vec<Janela> = Vec::new();
+    for x in txt.split(',') {
+        let x = x.trim();
+        let j = match x {
+            "peso" => Janela::Peso,
+            "fixa" => Janela::Fixa,
+            _ => match x.parse::<u32>() {
+                Ok(n) if n >= 1 => Janela::Meses(n),
+                _ => return Err(uso(format!("--janelas: '{}' nao e um inteiro >= 1, 'peso' ou 'fixa'", x))),
+            },
+        };
+        if out.contains(&j) {
+            return Err(uso(format!("--janelas tem valores repetidos: '{}'", x)));
+        }
+        out.push(j);
+    }
+    Ok(out)
+}
+
+/// CSV `nome;ksl;ktp;limiar;teto` com cabeçalho.
+fn ler_cenarios(caminho: &str) -> R<Vec<Cenario>> {
+    let txt = std::fs::read_to_string(caminho).map_err(|e| falha(format!("nao foi possivel ler {}: {}", caminho, e)))?;
+    let mut linhas = txt.trim_start_matches('\u{feff}').lines().enumerate().map(|(i, l)| (i + 1, l.trim())).filter(|(_, l)| !l.is_empty());
+    match linhas.next() {
+        Some((_, c)) if c == "nome;ksl;ktp;limiar;teto" => {}
+        _ => return Err(falha(format!("{}: o cabecalho precisa ser 'nome;ksl;ktp;limiar;teto'", caminho))),
+    }
+    let mut out: Vec<Cenario> = Vec::new();
+    for (n, l) in linhas {
+        let ruim = |m: &str| falha(format!("{} linha {}: {}", caminho, n, m));
+        let c: Vec<&str> = l.split(';').map(str::trim).collect();
+        if c.len() != 5 {
+            return Err(ruim("esperadas 5 colunas (nome;ksl;ktp;limiar;teto)"));
+        }
+        let num = |i: usize| c[i].parse::<f64>().ok().filter(|x| x.is_finite()).ok_or_else(|| ruim(&format!("numero invalido: '{}'", c[i])));
+        let (ksl, ktp, limiar, teto) = (num(1)?, num(2)?, num(3)?, num(4)?);
+        if c[0].is_empty() || out.iter().any(|o| o.nome == c[0]) {
+            return Err(ruim("nome vazio ou repetido"));
+        }
+        if ksl <= 0.0 || ktp <= 0.0 {
+            return Err(ruim("ksl e ktp precisam ser > 0"));
+        }
+        if teto < 0.0 || teto.fract() != 0.0 {
+            return Err(ruim("teto precisa ser inteiro >= 0"));
+        }
+        out.push(Cenario { nome: c[0].to_string(), ksl, ktp, limiar, teto });
+    }
+    if out.is_empty() {
+        return Err(falha(format!("{}: nenhum cenario", caminho)));
+    }
+    Ok(out)
+}
+
+/// Pares (ksl, ktp) distintos, na ordem dos cenários: cenários iguais nesses dois compartilham a tabela.
+fn pares_ksl_ktp(cen: &[Cenario]) -> Vec<(f64, f64)> {
+    let mut v: Vec<(f64, f64)> = Vec::new();
+    for c in cen {
+        if !v.contains(&(c.ksl, c.ktp)) {
+            v.push((c.ksl, c.ktp));
+        }
+    }
+    v
+}
+
+/// Meses de calendário (do servidor) que têm ao menos uma barra.
+fn meses_cobertos(d: &Dados) -> u32 {
+    let mut n = 0;
+    let mut ant = None;
+    for b in &d.barras {
+        let m = mes_de(b.tempo);
+        if ant != Some(m) {
+            n += 1;
+            ant = Some(m);
+        }
+    }
+    n
+}
+
+/// Resultado acumulado dos meses de uma janela × cenário × custo.
+#[derive(Default)]
+struct Acumulado {
+    trades_r: Vec<(i64, f64)>,
+    dias: Vec<i64>,
+    meses: u32,
+    positivos: u32,
+}
+
+fn linha_mensal(janela: &str, cenario: &str, mes: &str, custo: &str, m: &Metricas, extra: (String, String)) -> String {
+    format!(
+        "{};{};{};{};{};{};{};{};{};{};{};{};{}",
+        janela,
+        cenario,
+        mes,
+        custo,
+        m.trades,
+        m.dias,
+        num4(m.trades_por_dia),
+        num4(m.soma_r),
+        num4(m.pf),
+        num4(m.acerto),
+        m.max_perdas_seguidas,
+        extra.0,
+        extra.1
+    )
+}
+
+fn mensal(args: &[String]) -> R<()> {
+    let a = Args::ler(
+        args,
+        &[
+            "--csv", "--chave", "--inicio", "--fim", "--janelas", "--epocas", "--cenarios", "--meia-vida", "--fixa-ate",
+            "--epocas-fixa", "--saida", "--trabalho",
+        ],
+        &["--sem-spread", "--continuar"],
+    )?;
+    let pastas: Vec<PathBuf> = a.obr("--csv")?.split(',').map(|p| PathBuf::from(p.trim())).collect();
+    let chave = a.chave()?;
+    let inteiro = |k: &str, padrao: Option<u32>| -> R<u32> {
+        match a.opc(k) {
+            None => padrao.ok_or_else(|| uso(format!("falta {}", k))),
+            Some(v) => match v.parse::<u32>() {
+                Ok(n) if n >= 1 => Ok(n),
+                _ => Err(uso(format!("valor invalido para {}: {}", k, v))),
+            },
+        }
+    };
+    let epocas = inteiro("--epocas", None)?;
+    let epocas_fixa = inteiro("--epocas-fixa", Some(50))?;
+    let inicio = ler_mes(a.obr("--inicio")?, "--inicio")?;
+    let fim = ler_mes(a.obr("--fim")?, "--fim")?;
+    if inicio > fim {
+        return Err(uso("--inicio precisa ser anterior ou igual a --fim"));
+    }
+    let fixa_ate = ler_mes(a.opc("--fixa-ate").unwrap_or("2025-01"), "--fixa-ate")?;
+    let meia_vida = a.numero("--meia-vida")?.unwrap_or(6.0);
+    if meia_vida <= 0.0 {
+        return Err(uso("--meia-vida precisa ser > 0"));
+    }
+    let janelas = ler_janelas(a.obr("--janelas")?)?;
+    let cenarios = ler_cenarios(a.obr("--cenarios")?)?;
+    let pares = pares_ksl_ktp(&cenarios);
+    let saida = PathBuf::from(a.obr("--saida")?);
+    let sem_treino = a.flag("--sem-spread");
+    let continuar = a.flag("--continuar");
+
+    let refs: Vec<&Path> = pastas.iter().map(PathBuf::as_path).collect();
+    let dados = carregar_varias(&refs, chave).map_err(falha)?;
+    let base = dados.config;
+    if base.limiar_entrada != 0.0 || base.max_trades_dia != 0.0 {
+        eprintln!(
+            "aviso: limiar {} e teto {} do #config do CSV ignorados (treino com limiar 0 e sem teto; a avaliacao usa os do cenario)",
+            base.limiar_entrada, base.max_trades_dia
+        );
+    }
+    let (trabalho, apagar) = match a.opc("--trabalho") {
+        Some(t) => (PathBuf::from(t), false),
+        None => {
+            let ns = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+            (std::env::temp_dir().join(format!("qlearn_mensal_{}_{}", std::process::id(), ns)), true)
+        }
+    };
+    let cfg = ConfigMensal { chave, epocas, epocas_fixa, inicio, fim, fixa_ate, meia_vida, sem_treino, continuar };
+    let r = mensal_tudo(&cfg, &janelas, &cenarios, &pares, &trabalho, dados, base, &saida);
+    if apagar {
+        let _ = std::fs::remove_dir_all(&trabalho);
+    }
+    r
+}
+
+struct ConfigMensal<'a> {
+    chave: &'a str,
+    epocas: u32,
+    epocas_fixa: u32,
+    inicio: (i64, i64),
+    fim: (i64, i64),
+    fixa_ate: (i64, i64),
+    meia_vida: f64,
+    sem_treino: bool,
+    continuar: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn mensal_tudo(
+    cfg: &ConfigMensal,
+    janelas: &[Janela],
+    cenarios: &[Cenario],
+    pares: &[(f64, f64)],
+    trabalho: &Path,
+    com: Dados,
+    base: Config,
+    saida: &Path,
+) -> R<()> {
+    let chave = cfg.chave;
+    // meses a avaliar, do --inicio ao --fim (inclusive)
+    let mut meses: Vec<(i64, i64)> = Vec::new();
+    let mut m = cfg.inicio;
+    while m <= cfg.fim {
+        meses.push(m);
+        m = somar_meses(m.0, m.1, 1);
+    }
+    let pasta_par = |j: &Janela, ksl: f64, ktp: f64| trabalho.join(j.nome()).join(format!("{}_{}", ksl, ktp));
+    let pasta_mes = |j: &Janela, ksl: f64, ktp: f64, mes: (i64, i64)| pasta_par(j, ksl, ktp).join(nome_mes(mes));
+
+    if !cfg.continuar {
+        for j in janelas {
+            for &(ksl, ktp) in pares {
+                let candidatas: Vec<PathBuf> = if *j == Janela::Fixa {
+                    vec![pasta_par(j, ksl, ktp)]
+                } else {
+                    meses.iter().map(|&mes| pasta_mes(j, ksl, ktp, mes)).collect()
+                };
+                for p in candidatas {
+                    let bt = caminho_fonte(&p, chave, Fonte::Backtest);
+                    if bt.exists() {
+                        return Err(falha(format!(
+                            "{} ja existe: o treino seria somado ao antigo (misturando epocas, CSV ou --sem-spread); use outra --trabalho ou --continuar",
+                            bt.display()
+                        )));
+                    }
+                }
+            }
+        }
+    }
+
+    // custo zero: cópia única; o treino usa ela com --sem-spread, a avaliação `custo=sem` sempre
+    let mut sem = com.clone();
+    sem.zerar_spread();
+    let treino_base: &Dados = if cfg.sem_treino { &sem } else { &com };
+    if com.barras.is_empty() {
+        return Err(falha("os CSVs nao tem barras"));
+    }
+
+    let erro_s = |e: std::io::Error| falha(format!("erro gravando {}: {}", saida.display(), e));
+    let mut w = BufWriter::new(File::create(saida).map_err(erro_s)?);
+    writeln!(w, "{}", CABECALHO_MENSAL).map_err(erro_s)?;
+
+    let config_treino = |ksl: f64, ktp: f64| {
+        let mut c = base;
+        c.k_sl = ksl;
+        c.k_tp = ktp;
+        c.pausa_ativa = 0.0;
+        c.pausa_aprender = 0.0;
+        c.limiar_entrada = 0.0;
+        c.max_trades_dia = 0.0;
+        c
+    };
+
+    // `fixa`: uma tabela por (ksl, ktp), treinada uma vez em [início do histórico, --fixa-ate)
+    let mut meses_fixa = 0u32;
+    if janelas.contains(&Janela::Fixa) {
+        let corte = inicio_do_mes(cfg.fixa_ate.0, cfg.fixa_ate.1);
+        let mut d = treino_base.recortar(i64::MIN, corte);
+        if d.barras.len() < 2 {
+            return Err(falha(format!("a janela fixa nao tem barras antes de {}", nome_mes(cfg.fixa_ate))));
+        }
+        meses_fixa = meses_cobertos(&d);
+        if inicio_do_mes(cfg.inicio.0, cfg.inicio.1) < corte {
+            eprintln!(
+                "aviso: a tabela fixa treina ate {} e a avaliacao comeca em {}: os primeiros meses avaliados fazem parte do treino",
+                nome_mes(cfg.fixa_ate),
+                nome_mes(cfg.inicio)
+            );
+        }
+        for &(ksl, ktp) in pares {
+            let t = Instant::now();
+            treinar_tabela(&pasta_par(&Janela::Fixa, ksl, ktp), chave, config_treino(ksl, ktp), &mut d, cfg.epocas_fixa, None)?;
+            eprintln!("fixa ksl {} ktp {}: treinada em {:.1}s ({} epocas)", ksl, ktp, t.elapsed().as_secs_f64(), cfg.epocas_fixa);
+        }
+    }
+
+    // [janela][cenário][custo: 0 sem, 1 com]
+    let mut acum: Vec<Acumulado> = (0..janelas.len() * cenarios.len() * 2).map(|_| Acumulado::default()).collect();
+    let idx = |j: usize, c: usize, k: usize| (j * cenarios.len() + c) * 2 + k;
+
+    for &mes in &meses {
+        let (t_ini, t_fim) = {
+            let p = somar_meses(mes.0, mes.1, 1);
+            (inicio_do_mes(mes.0, mes.1), inicio_do_mes(p.0, p.1))
+        };
+        let mut aval_com = com.recortar(t_ini, t_fim);
+        if aval_com.barras.len() < 2 {
+            eprintln!("aviso: {} sem barras: mes pulado", nome_mes(mes));
+            continue;
+        }
+        let mut aval_sem = sem.recortar(t_ini, t_fim);
+        let mut dias_mes: Vec<i64> = aval_com.barras.iter().map(|b| b.tempo.div_euclid(86_400)).collect();
+        dias_mes.dedup();
+
+        for (ji, j) in janelas.iter().enumerate() {
+            let t = Instant::now();
+            let meses_janela = match j {
+                Janela::Fixa => meses_fixa,
+                _ => {
+                    let ini = match j {
+                        Janela::Meses(n) => {
+                            let p = somar_meses(mes.0, mes.1, -(*n as i64));
+                            inicio_do_mes(p.0, p.1)
+                        }
+                        _ => i64::MIN,
+                    };
+                    let mut tr = treino_base.recortar(ini, t_ini);
+                    if tr.barras.len() < 2 {
+                        eprintln!("aviso: {} janela {} sem barras de treino antes do mes: pulada", nome_mes(mes), j.nome());
+                        continue;
+                    }
+                    let peso = |tempo: i64| -> f64 {
+                        let idade = (t_ini - tempo) as f64 / SEGUNDOS_MES_MEDIO;
+                        0.5f64.powf(idade / cfg.meia_vida)
+                    };
+                    for &(ksl, ktp) in pares {
+                        let p = if *j == Janela::Peso { Some(&peso as &dyn Fn(i64) -> f64) } else { None };
+                        treinar_tabela(&pasta_mes(j, ksl, ktp, mes), chave, config_treino(ksl, ktp), &mut tr, cfg.epocas, p)?;
+                    }
+                    meses_cobertos(&tr)
+                }
+            };
+            for (ci, c) in cenarios.iter().enumerate() {
+                let pasta = if *j == Janela::Fixa { pasta_par(j, c.ksl, c.ktp) } else { pasta_mes(j, c.ksl, c.ktp, mes) };
+                let mut cc = config_treino(c.ksl, c.ktp);
+                cc.limiar_entrada = c.limiar;
+                cc.max_trades_dia = c.teto;
+                for (k, (nome_custo, d)) in [("sem", &mut aval_sem), ("com", &mut aval_com)].into_iter().enumerate() {
+                    d.config = cc;
+                    let r = avaliar_cenario(&pasta, chave, d)?;
+                    let met = metricas(&r, d);
+                    writeln!(
+                        w,
+                        "{}",
+                        linha_mensal(&j.nome(), &c.nome, &nome_mes(mes), nome_custo, &met, (meses_janela.to_string(), String::new()))
+                    )
+                    .map_err(erro_s)?;
+                    let ac = &mut acum[idx(ji, ci, k)];
+                    ac.trades_r.extend_from_slice(&r.trades_r);
+                    ac.dias.extend_from_slice(&dias_mes);
+                    ac.meses += 1;
+                    if met.soma_r > 0.0 {
+                        ac.positivos += 1;
+                    }
+                }
+            }
+            w.flush().map_err(erro_s)?;
+            eprintln!("{} janela {}: {:.1}s", nome_mes(mes), j.nome(), t.elapsed().as_secs_f64());
+        }
+    }
+
+    // TOTAL: todos os trades dos meses avaliados juntos; `dias` = soma dos dias avaliados
+    let molde = com.barras[0];
+    for (ji, j) in janelas.iter().enumerate() {
+        for (ci, c) in cenarios.iter().enumerate() {
+            for (k, nome_custo) in ["sem", "com"].into_iter().enumerate() {
+                let ac = &acum[idx(ji, ci, k)];
+                if ac.meses == 0 {
+                    continue;
+                }
+                let barras = ac.dias.iter().map(|&dia| qlearn_cerebro::sim::Barra { tempo: dia * 86_400, ..molde }).collect();
+                let d = Dados { config: base, ponto: com.ponto, stops_pts: com.stops_pts, barras, m1: Vec::new() };
+                let r = ResumoEpoca { trades_r: ac.trades_r.clone(), ..ResumoEpoca::default() };
+                let met = metricas(&r, &d);
+                let pct = ac.positivos as f64 / ac.meses as f64 * 100.0;
+                writeln!(
+                    w,
+                    "{}",
+                    linha_mensal(&j.nome(), &c.nome, "TOTAL", nome_custo, &met, (String::new(), num4(pct)))
+                )
+                .map_err(erro_s)?;
+            }
+        }
+    }
+    eprintln!("teste mes a mes concluido: {}", saida.display());
+    w.flush().map_err(erro_s)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn datas_conhecidas() {
+        assert_eq!(inicio_do_mes(1970, 1), 0);
+        assert_eq!(inicio_do_mes(2025, 1), 1_735_689_600);
+        assert_eq!(inicio_do_mes(2024, 10), 1_727_740_800);
+        assert_eq!(inicio_do_mes(2000, 3) - inicio_do_mes(2000, 2), 29 * 86_400); // 2000 é bissexto
+        assert_eq!(inicio_do_mes(2100, 3) - inicio_do_mes(2100, 2), 28 * 86_400); // 2100 não é
+        assert_eq!(inicio_do_mes(2024, 3) - inicio_do_mes(2024, 2), 29 * 86_400);
+        assert_eq!(inicio_do_mes(2025, 3) - inicio_do_mes(2025, 2), 28 * 86_400);
+    }
+
+    #[test]
+    fn mes_de_ida_e_volta() {
+        for a in [1970, 1999, 2000, 2024, 2025, 2026, 2100] {
+            for m in 1..=12 {
+                let t = inicio_do_mes(a, m);
+                assert_eq!(mes_de(t), (a, m));
+                assert_eq!(mes_de(t + 86_399), (a, m));
+                let (pa, pm) = somar_meses(a, m, -1);
+                assert_eq!(mes_de(t - 1), (pa, pm), "{}-{}", a, m);
+            }
+        }
+        assert_eq!(mes_de(1_735_689_600 + 15 * 86_400 + 3_600), (2025, 1));
+        assert_eq!(mes_de(-1), (1969, 12));
+    }
+
+    #[test]
+    fn somar_meses_vira_o_ano() {
+        assert_eq!(somar_meses(2025, 1, -1), (2024, 12));
+        assert_eq!(somar_meses(2025, 1, -12), (2024, 1));
+        assert_eq!(somar_meses(2025, 12, 1), (2026, 1));
+        assert_eq!(somar_meses(2025, 6, 0), (2025, 6));
+        assert_eq!(somar_meses(2025, 3, -15), (2023, 12));
+    }
+
+    #[test]
+    fn ler_mes_valida() {
+        assert_eq!(ler_mes("2025-01", "--inicio").ok(), Some((2025, 1)));
+        assert_eq!(ler_mes("2026-12", "--fim").ok(), Some((2026, 12)));
+        for ruim in ["2025", "2025-13", "2025-00", "25-01", "2025-1", "abcd-ef", "2025/01", ""] {
+            assert!(ler_mes(ruim, "--inicio").is_err(), "{}", ruim);
+        }
+    }
+
+    #[test]
+    fn janelas_validas() {
+        assert!(ler_janelas("3,6,12,peso,fixa").is_ok());
+        for ruim in ["0", "-3", "x", "3,3", "peso,peso", "3,"] {
+            assert!(ler_janelas(ruim).is_err(), "{}", ruim);
+        }
+    }
 }
 
 fn ler_fonte(p: &Path) -> R<EstadoFonte> {
@@ -551,6 +1094,7 @@ fn executar(args: Vec<String>) -> R<()> {
         Some("treinar") => treinar(resto),
         Some("avaliar") => avaliar(resto),
         Some("varrer") => varrer(resto),
+        Some("mensal") => mensal(resto),
         Some("inspecionar") => inspecionar(resto),
         Some("empacotar") => cmd_empacotar(resto),
         Some("desempacotar") => cmd_desempacotar(resto),
