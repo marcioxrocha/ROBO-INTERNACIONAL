@@ -7,4 +7,5 @@ pub mod pausa;
 pub mod politica;
 pub mod recompensa;
 pub mod regime;
+pub mod sim;
 pub mod tabela;
