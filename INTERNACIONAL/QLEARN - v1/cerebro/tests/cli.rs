@@ -317,3 +317,52 @@ fn uso_errado_sai_com_1() {
     assert_eq!(o.status.code(), Some(1));
     let _ = std::fs::remove_dir_all(&raiz);
 }
+
+#[test]
+fn varrer_gera_linhas() {
+    let raiz = pasta("varrer");
+    let (csv, aval) = (raiz.join("aprender"), raiz.join("avaliar"));
+    gerar_csv(&csv, &Config::default(), 300);
+    gerar_csv(&aval, &Config::default(), 200);
+    let saida_csv = raiz.join("varredura.csv");
+    let trabalho = raiz.join("trabalho");
+    let base = [
+        "varrer", "--csv", s(&csv), "--csv-aval", s(&aval), "--chave", K, "--epocas", "1", "--ksl", "1,1.5", "--ktp",
+        "2", "--limiares", "0,0.5", "--tetos", "1",
+    ];
+    let mut args = base.to_vec();
+    args.extend(["--saida", s(&saida_csv), "--trabalho", s(&trabalho)]);
+    let o = qlearn(&args);
+    ok(&o);
+    let t = std::fs::read_to_string(&saida_csv).unwrap();
+    let linhas: Vec<&str> = t.lines().collect();
+    assert_eq!(linhas.len(), 13, "{}", t);
+    assert_eq!(linhas[0], "ksl;ktp;limiar;teto;periodo;custo;trades;dias;trades_dia;pct_dias;soma_r;pf;acerto;max_perdas");
+    for l in &linhas[1..] {
+        assert_eq!(l.split(';').count(), 14, "{}", l);
+    }
+    let conta = |p: &str, c: &str| linhas[1..].iter().filter(|l| l.split(';').nth(4) == Some(p) && l.split(';').nth(5) == Some(c)).count();
+    assert_eq!((conta("aprendizado", "com"), conta("avaliacao", "sem"), conta("avaliacao", "com")), (4, 4, 4));
+    // --trabalho informado: as pastas ficam
+    assert!(trabalho.join("1_2").is_dir() && trabalho.join("1.5_2").is_dir());
+    assert!(!erro(&o).trim().is_empty(), "progresso no stderr");
+
+    // sem --csv-aval e com --sem-spread: 2×1×2×1 linhas, custo=sem
+    let s2 = raiz.join("v2.csv");
+    let o = qlearn(&[
+        "varrer", "--csv", s(&csv), "--chave", K, "--epocas", "1", "--ksl", "1", "--ktp", "2", "--limiares", "0,0.5",
+        "--tetos", "0,1", "--sem-spread", "--saida", s(&s2),
+    ]);
+    ok(&o);
+    let t = std::fs::read_to_string(&s2).unwrap();
+    assert_eq!(t.lines().count(), 5, "{}", t);
+    assert!(t.lines().skip(1).all(|l| l.split(';').nth(4) == Some("aprendizado") && l.split(';').nth(5) == Some("sem")));
+
+    // lista inválida: uso errado
+    let mut args = base.to_vec();
+    args.extend(["--saida", s(&saida_csv)]);
+    let i = args.iter().position(|a| *a == "1,1.5").unwrap();
+    args[i] = "1,x";
+    assert_eq!(qlearn(&args).status.code(), Some(1));
+    let _ = std::fs::remove_dir_all(&raiz);
+}

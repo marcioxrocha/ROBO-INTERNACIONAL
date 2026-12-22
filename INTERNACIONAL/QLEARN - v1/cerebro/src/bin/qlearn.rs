@@ -6,7 +6,7 @@ use qlearn_cerebro::arquivo::{caminho_fonte, chave_valida, ler, ErroArq};
 use qlearn_cerebro::fonte::{EstadoFonte, Fonte};
 use qlearn_cerebro::pacote::{desempacotar, empacotar, ler_pacote};
 use qlearn_cerebro::regime::NOMES_REGIME;
-use qlearn_cerebro::sim::{carregar, rodar_epoca, ResumoEpoca};
+use qlearn_cerebro::sim::{carregar, metricas, rodar_epoca, Dados, ResumoEpoca};
 use qlearn_cerebro::tabela::{combinar, ACOES, ESTADOS, LADOS};
 use std::collections::HashMap;
 use std::fs::File;
@@ -15,8 +15,10 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const USO: &str = "uso:
-  qlearn treinar --dados <pasta> --csv <pasta> --chave <k> --epocas <N> [--log-decisoes <arq>]
-  qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--log-decisoes <arq>]
+  qlearn treinar --dados <pasta> --csv <pasta> --chave <k> --epocas <N> [--sem-spread] [--log-decisoes <arq>]
+  qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--sem-spread] [--log-decisoes <arq>]
+  qlearn varrer --csv <pasta> [--csv-aval <pasta>] --chave <k> --epocas <N> --ksl <lista> --ktp <lista>
+                --limiares <lista> --tetos <lista> [--sem-spread] --saida <arq.csv> [--trabalho <pasta>]
   qlearn inspecionar --dados <pasta> --chave <k> [--pacote <arq>] [--peso-demo 3] --saida <csv>
   qlearn empacotar --dados <pasta> --chave <k> --destino <pasta>
   qlearn desempacotar --pacote <arq> --dados <pasta> [--substituir]";
@@ -150,26 +152,13 @@ fn descarregar_log(w: &mut Option<BufWriter<File>>) -> R<()> {
 
 // ---------------------------------------------------------------- comandos
 
-fn treinar(args: &[String]) -> R<()> {
-    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--epocas", "--log-decisoes"], &[])?;
-    let dados = PathBuf::from(a.obr("--dados")?);
-    let csv = PathBuf::from(a.obr("--csv")?);
-    let chave = a.chave()?;
-    let ep = a.obr("--epocas")?;
-    let epocas = match ep.parse::<u32>() {
-        Ok(n) if n >= 1 => n,
-        _ => return Err(uso(format!("valor invalido para --epocas: {}", ep))),
-    };
-    let d = carregar(&csv, chave).map_err(falha)?;
-
-    // hash conferido antes de abrir: o agente em Treino mandaria o arquivo para .bak
-    let c_bt = caminho_fonte(&dados, chave, Fonte::Backtest);
+/// Hash conferido antes de abrir: o agente em Treino mandaria o arquivo para .bak.
+fn conferir_hash(c_bt: &Path, h: u64) -> R<()> {
     if c_bt.exists() {
-        let e = ler(&c_bt).map_err(|e| {
+        let e = ler(c_bt).map_err(|e| {
             let f = falha_arq(e);
             Falha { codigo: f.codigo, msg: format!("{}: {}", c_bt.display(), f.msg) }
         })?;
-        let h = d.config.hash();
         if e.hash != h {
             return Err(Falha {
                 codigo: 2,
@@ -182,6 +171,26 @@ fn treinar(args: &[String]) -> R<()> {
             });
         }
     }
+    Ok(())
+}
+
+fn treinar(args: &[String]) -> R<()> {
+    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--epocas", "--log-decisoes"], &["--sem-spread"])?;
+    let dados = PathBuf::from(a.obr("--dados")?);
+    let csv = PathBuf::from(a.obr("--csv")?);
+    let chave = a.chave()?;
+    let ep = a.obr("--epocas")?;
+    let epocas = match ep.parse::<u32>() {
+        Ok(n) if n >= 1 => n,
+        _ => return Err(uso(format!("valor invalido para --epocas: {}", ep))),
+    };
+    let mut d = carregar(&csv, chave).map_err(falha)?;
+    if a.flag("--sem-spread") {
+        d.zerar_spread();
+    }
+
+    let c_bt = caminho_fonte(&dados, chave, Fonte::Backtest);
+    conferir_hash(&c_bt, d.config.hash())?;
 
     let mut ag = abrir(&dados, &dados, chave, Ambiente::Treino, d.config).map_err(falha_agente)?;
     if ag.status().gravando != 1.0 {
@@ -199,7 +208,7 @@ fn treinar(args: &[String]) -> R<()> {
 }
 
 fn avaliar(args: &[String]) -> R<()> {
-    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--eps", "--log-decisoes"], &[])?;
+    let a = Args::ler(args, &["--dados", "--csv", "--chave", "--eps", "--log-decisoes"], &["--sem-spread"])?;
     let dados = PathBuf::from(a.obr("--dados")?);
     let csv = PathBuf::from(a.obr("--csv")?);
     let chave = a.chave()?;
@@ -207,7 +216,10 @@ fn avaliar(args: &[String]) -> R<()> {
     if eps.is_some_and(|e| !(0.0..=1.0).contains(&e)) {
         return Err(uso("--eps precisa estar entre 0 e 1"));
     }
-    let d = carregar(&csv, chave).map_err(falha)?;
+    let mut d = carregar(&csv, chave).map_err(falha)?;
+    if a.flag("--sem-spread") {
+        d.zerar_spread();
+    }
     let mut c = d.config;
     c.eps_forcado = eps.unwrap_or(-1.0);
     let mut ag = abrir(&dados, &dados, chave, Ambiente::Avaliar, c).map_err(falha_agente)?;
@@ -218,6 +230,174 @@ fn avaliar(args: &[String]) -> R<()> {
     // Avaliar não grava: só solta o agente
     drop(ag);
     Ok(())
+}
+
+// ---------------------------------------------------------------- varrer
+
+const CABECALHO_VARREDURA: &str = "ksl;ktp;limiar;teto;periodo;custo;trades;dias;trades_dia;pct_dias;soma_r;pf;acerto;max_perdas";
+
+fn lista(a: &Args, k: &str) -> R<Vec<f64>> {
+    let v = a.obr(k)?;
+    let mut out = Vec::new();
+    for x in v.split(',') {
+        match x.trim().parse::<f64>() {
+            Ok(n) if n.is_finite() => out.push(n),
+            _ => return Err(uso(format!("valor invalido em {}: '{}'", k, x))),
+        }
+    }
+    Ok(out)
+}
+
+fn num4(x: f64) -> String {
+    if x.is_infinite() {
+        "inf".to_string()
+    } else {
+        format!("{:.4}", x + 0.0)
+    }
+}
+
+/// Avalia (ε 0, sem gravar) a tabela treinada em `pasta`, com o `d.config` já ajustado.
+fn avaliar_cenario(pasta: &Path, chave: &str, d: &Dados) -> R<ResumoEpoca> {
+    let mut c = d.config;
+    c.eps_forcado = -1.0;
+    c.tabela_avaliar = 0.0;
+    let mut ag = abrir(pasta, pasta, chave, Ambiente::Avaliar, c).map_err(falha_agente)?;
+    rodar_epoca(&mut ag, d, None).map_err(erro_log)
+}
+
+fn varrer(args: &[String]) -> R<()> {
+    let a = Args::ler(
+        args,
+        &["--csv", "--csv-aval", "--chave", "--epocas", "--ksl", "--ktp", "--limiares", "--tetos", "--saida", "--trabalho"],
+        &["--sem-spread"],
+    )?;
+    let csv = PathBuf::from(a.obr("--csv")?);
+    let chave = a.chave()?;
+    let ep = a.obr("--epocas")?;
+    let epocas = match ep.parse::<u32>() {
+        Ok(n) if n >= 1 => n,
+        _ => return Err(uso(format!("valor invalido para --epocas: {}", ep))),
+    };
+    let (ksls, ktps, limiares, tetos) = (lista(&a, "--ksl")?, lista(&a, "--ktp")?, lista(&a, "--limiares")?, lista(&a, "--tetos")?);
+    let saida = PathBuf::from(a.obr("--saida")?);
+    let sem = a.flag("--sem-spread");
+
+    // cada CSV é lido uma vez; a cópia sem spread é só uma cópia zerada
+    let mut apr = carregar(&csv, chave).map_err(falha)?;
+    if sem {
+        apr.zerar_spread();
+    }
+    let mut aval: Option<(Dados, Dados)> = match a.opc("--csv-aval") {
+        Some(p) => {
+            let com = carregar(Path::new(p), chave).map_err(falha)?;
+            let mut sem_c = com.clone();
+            sem_c.zerar_spread();
+            Some((sem_c, com))
+        }
+        None => None,
+    };
+    let base = apr.config;
+
+    let (trabalho, apagar) = match a.opc("--trabalho") {
+        Some(t) => (PathBuf::from(t), false),
+        None => {
+            let ns = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+            (std::env::temp_dir().join(format!("qlearn_varrer_{}_{}", std::process::id(), ns)), true)
+        }
+    };
+    let r = varrer_tudo(&trabalho, chave, epocas, &ksls, &ktps, &limiares, &tetos, sem, &mut apr, &mut aval, base, &saida);
+    if apagar {
+        let _ = std::fs::remove_dir_all(&trabalho);
+    }
+    r
+}
+
+#[allow(clippy::too_many_arguments)]
+fn varrer_tudo(
+    trabalho: &Path,
+    chave: &str,
+    epocas: u32,
+    ksls: &[f64],
+    ktps: &[f64],
+    limiares: &[f64],
+    tetos: &[f64],
+    sem: bool,
+    apr: &mut Dados,
+    aval: &mut Option<(Dados, Dados)>,
+    base: qlearn_cerebro::config::Config,
+    saida: &Path,
+) -> R<()> {
+    let erro_s = |e: std::io::Error| falha(format!("erro gravando {}: {}", saida.display(), e));
+    let mut w = BufWriter::new(File::create(saida).map_err(erro_s)?);
+    writeln!(w, "{}", CABECALHO_VARREDURA).map_err(erro_s)?;
+    let total = ksls.len() * ktps.len();
+    let mut n = 0;
+    for &ksl in ksls {
+        for &ktp in ktps {
+            n += 1;
+            let mut c = base;
+            c.k_sl = ksl;
+            c.k_tp = ktp;
+            c.pausa_ativa = 0.0;
+            c.pausa_aprender = 0.0;
+            let pasta = trabalho.join(format!("{}_{}", ksl, ktp));
+            std::fs::create_dir_all(&pasta).map_err(|e| falha(format!("{}: {}", pasta.display(), e)))?;
+            eprintln!("[{}/{}] ksl {} ktp {}: treinando {} epocas", n, total, ksl, ktp, epocas);
+            apr.config = c;
+            conferir_hash(&caminho_fonte(&pasta, chave, Fonte::Backtest), c.hash())?;
+            let mut ag = abrir(&pasta, &pasta, chave, Ambiente::Treino, c).map_err(falha_agente)?;
+            if ag.status().gravando != 1.0 {
+                return Err(falha(format!("{} em uso por outro processo", pasta.display())));
+            }
+            for _ in 0..epocas {
+                rodar_epoca(&mut ag, apr, None).map_err(erro_log)?;
+                ag.salvar().map_err(falha_arq)?;
+            }
+            // a tabela precisa estar fechada (arquivo liberado) antes de avaliar
+            ag.fechar().map_err(falha_arq)?;
+
+            for &limiar in limiares {
+                for &teto in tetos {
+                    let mut cc = c;
+                    cc.limiar_entrada = limiar;
+                    cc.max_trades_dia = teto;
+                    let mut periodos: Vec<(&str, &str, &mut Dados)> =
+                        vec![("aprendizado", if sem { "sem" } else { "com" }, &mut *apr)];
+                    if let Some((sem_c, com)) = aval.as_mut() {
+                        periodos.push(("avaliacao", "sem", sem_c));
+                        periodos.push(("avaliacao", "com", com));
+                    }
+                    for (periodo, custo, d) in periodos {
+                        d.config = cc;
+                        let r = avaliar_cenario(&pasta, chave, d)?;
+                        let m = metricas(&r, d);
+                        writeln!(
+                            w,
+                            "{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                            ksl,
+                            ktp,
+                            limiar,
+                            teto,
+                            periodo,
+                            custo,
+                            m.trades,
+                            m.dias,
+                            num4(m.trades_por_dia),
+                            num4(m.pct_dias_com_trade),
+                            num4(m.soma_r),
+                            num4(m.pf),
+                            num4(m.acerto),
+                            m.max_perdas_seguidas
+                        )
+                        .map_err(erro_s)?;
+                    }
+                }
+            }
+            w.flush().map_err(erro_s)?;
+        }
+    }
+    eprintln!("varredura concluida: {}", saida.display());
+    w.flush().map_err(erro_s)
 }
 
 fn ler_fonte(p: &Path) -> R<EstadoFonte> {
@@ -335,6 +515,7 @@ fn executar(args: Vec<String>) -> R<()> {
     match args.first().map(String::as_str) {
         Some("treinar") => treinar(resto),
         Some("avaliar") => avaliar(resto),
+        Some("varrer") => varrer(resto),
         Some("inspecionar") => inspecionar(resto),
         Some("empacotar") => cmd_empacotar(resto),
         Some("desempacotar") => cmd_desempacotar(resto),

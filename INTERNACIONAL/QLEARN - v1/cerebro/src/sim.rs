@@ -56,6 +56,7 @@ pub struct BarraM1 {
     pub spread_pts: f64,
 }
 
+#[derive(Clone)]
 pub struct Dados {
     pub config: Config,
     pub ponto: f64,
@@ -65,11 +66,90 @@ pub struct Dados {
     pub m1: Vec<BarraM1>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ResumoEpoca {
     pub trades: u32,
     pub soma_r: f64,
     pub ganhos: u32,
+    /// (tempo do fechamento, r_mult) de cada trade, na ordem em que fecharam.
+    pub trades_r: Vec<(i64, f64)>,
+}
+
+impl Dados {
+    /// Ignora custos em toda a simulação: spread zero nas barras e nas M1.
+    pub fn zerar_spread(&mut self) {
+        for b in self.barras.iter_mut() {
+            b.spread_pts = 0.0;
+        }
+        for m in self.m1.iter_mut() {
+            m.spread_pts = 0.0;
+        }
+    }
+}
+
+/// Métricas de uma época (um período, um cenário). `pct_dias_com_trade` e `acerto` em %.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Metricas {
+    pub trades: u32,
+    pub dias: u32,
+    pub trades_por_dia: f64,
+    pub pct_dias_com_trade: f64,
+    pub soma_r: f64,
+    pub pf: f64,
+    pub acerto: f64,
+    pub max_perdas_seguidas: u32,
+}
+
+fn dia_de(tempo: i64) -> i64 {
+    tempo.div_euclid(86400)
+}
+
+/// `dias` = dias distintos das barras; um dia "com trade" é o do fechamento. `pf` = soma dos R
+/// positivos / |soma dos R negativos| (`INFINITY` sem perdas, 0 sem trades).
+pub fn metricas(r: &ResumoEpoca, d: &Dados) -> Metricas {
+    let mut dias_barras: Vec<i64> = d.barras.iter().map(|b| dia_de(b.tempo)).collect();
+    dias_barras.dedup(); // barras em ordem de tempo
+    let dias = dias_barras.len() as u32;
+    let mut dias_trade: Vec<i64> = r.trades_r.iter().map(|&(t, _)| dia_de(t)).collect();
+    dias_trade.sort_unstable();
+    dias_trade.dedup();
+    let (mut ganho, mut perda, mut ganhos) = (0.0, 0.0, 0u32);
+    let (mut seq, mut max_seq) = (0u32, 0u32);
+    for &(_, x) in &r.trades_r {
+        if x > 0.0 {
+            ganho += x;
+            ganhos += 1;
+        } else if x < 0.0 {
+            perda -= x;
+        }
+        if x < 0.0 {
+            seq += 1;
+            max_seq = max_seq.max(seq);
+        } else {
+            seq = 0;
+        }
+    }
+    let n = r.trades_r.len() as u32;
+    let pf = if n == 0 {
+        0.0
+    } else if perda > 0.0 {
+        ganho / perda
+    } else if ganho > 0.0 {
+        f64::INFINITY
+    } else {
+        0.0
+    };
+    let por_dia = |x: f64| if dias > 0 { x / dias as f64 } else { 0.0 };
+    Metricas {
+        trades: n,
+        dias,
+        trades_por_dia: por_dia(n as f64),
+        pct_dias_com_trade: por_dia(dias_trade.len() as f64) * 100.0,
+        soma_r: r.trades_r.iter().map(|&(_, x)| x).sum(),
+        pf,
+        acerto: if n > 0 { ganhos as f64 / n as f64 * 100.0 } else { 0.0 },
+        max_perdas_seguidas: max_seq,
+    }
 }
 
 // ---------------------------------------------------------------- CSV
@@ -278,6 +358,7 @@ fn informar(ag: &mut Agente, f: Fechado, r: &mut ResumoEpoca) {
     let _ = ag.trade_fechado(f.pts, f.risco, r_mult, 0.0, f.tempo);
     r.trades += 1;
     r.soma_r += r_mult;
+    r.trades_r.push((f.tempo, r_mult));
     if r_mult > 0.0 {
         r.ganhos += 1;
     }
@@ -308,7 +389,9 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
         if let Some(f) = pendente.take() {
             informar(ag, f, &mut res);
         }
-        let obs = d.barras[k - 1].obs();
+        // observação da barra fechada; `dia` é o da barra em que se decide
+        let mut obs = d.barras[k - 1].obs();
+        obs.dia = dia_de(bar.tempo) as f64;
         let lado = pos.map_or(SEM_POSICAO, |p| p.lado);
         let dec = ag.decidir(&obs, lado);
         if erro_log.is_none() {
@@ -378,7 +461,9 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
         informar(ag, p.fechar(saida, ponto, ult.tempo), &mut res);
     }
     // credita a recompensa ao último passo; a ação escolhida é descartada
-    let _ = ag.decidir(&ult.obs(), SEM_POSICAO);
+    let mut obs_ult = ult.obs();
+    obs_ult.dia = dia_de(ult.tempo) as f64;
+    let _ = ag.decidir(&obs_ult, SEM_POSICAO);
     ag.fim_de_episodio();
     match erro_log {
         Some(e) => Err(e),
@@ -442,7 +527,10 @@ mod testes {
     /// Agente em Treino com a tabela backtest pré-carregada: `forcar` liga Q = 10 nas ações
     /// `(lado, acao)` em todos os estados.
     fn agente(d: &Path, forcar: &[(u8, u8)]) -> Agente {
-        let c = cfg();
+        agente_cfg(d, forcar, cfg())
+    }
+
+    fn agente_cfg(d: &Path, forcar: &[(u8, u8)], c: Config) -> Agente {
         let mut e = EstadoFonte::novo(Fonte::Backtest, c.hash(), K, 7);
         let mut t = Tabela::nova();
         for &(l, a) in forcar {
@@ -489,7 +577,7 @@ mod testes {
         );
         let mut log: Vec<u8> = Vec::new();
         let r = rodar_epoca(&mut ag, &dd, Some(&mut log)).unwrap();
-        assert_eq!(r, ResumoEpoca { trades: 1, soma_r: -1.0, ganhos: 0 });
+        assert_eq!((r.trades, r.soma_r, r.ganhos), (1, -1.0, 0));
         let e = salvo(&mut ag, &d);
         assert_eq!(e.log.len(), 1);
         confere(&e.log[0], 900, -4.0, -1.0);
@@ -546,7 +634,7 @@ mod testes {
             vec![m(0, 100.0, 100.0, 50.0, 100.0, 2.0), m(1800, 100.0, 100.0, 50.0, 100.0, 2.0)],
         );
         let r = rodar_epoca(&mut ag, &dd, None).unwrap();
-        assert_eq!(r, ResumoEpoca { trades: 2, soma_r: 1.0, ganhos: 1 });
+        assert_eq!((r.trades, r.soma_r, r.ganhos), (2, 1.0, 1));
         let e = salvo(&mut ag, &d);
         confere(&e.log[0], 900, 8.0, 2.0);
         // recompra na barra 2, cuja M1 fura o SL
@@ -582,7 +670,7 @@ mod testes {
             vec![m(900, 100.0, 100.25, 99.75, 100.0, 2.0)],
         );
         let r = rodar_epoca(&mut ag, &dd, None).unwrap();
-        assert_eq!(r, ResumoEpoca { trades: 1, soma_r: 0.5, ganhos: 1 });
+        assert_eq!((r.trades, r.soma_r, r.ganhos), (1, 0.5, 1));
         let e = salvo(&mut ag, &d);
         confere(&e.log[0], 1800, 2.0, 0.5);
         drop(ag);
@@ -929,5 +1017,81 @@ mod testes {
         let e = erro(&format!("{}{}{}", h, L1, L2), "900;1;1;1;1\n");
         assert!(e.contains("linha 1"), "{}", e);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn sem_spread_entra_no_preco_de_abertura() {
+        // com spread 2: entrada 100,5, SL 99,5 → a mínima 99,5 fura o SL; sem spread: entrada 100,
+        // SL 99, TP 102 → só o TP é tocado (+8 pts, r 2)
+        let barras = vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 102.5, 99.5, 100.0, 2.0)];
+        let m1 = vec![m(900, 100.0, 102.5, 99.5, 100.0, 2.0)];
+        let d = pasta("sem_spread");
+        let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+        rodar_epoca(&mut ag, &dados(barras.clone(), m1.clone()), None).unwrap();
+        let e = salvo(&mut ag, &d);
+        confere(&e.log[0], 900, -4.0, -1.0);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+
+        let mut dd = dados(barras, m1);
+        dd.zerar_spread();
+        assert!(dd.barras.iter().all(|x| x.spread_pts == 0.0) && dd.m1.iter().all(|x| x.spread_pts == 0.0));
+        let d = pasta("sem_spread2");
+        let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+        let r = rodar_epoca(&mut ag, &dd, None).unwrap();
+        assert_eq!(r.trades_r, vec![(900, 2.0)]);
+        let e = salvo(&mut ag, &d);
+        confere(&e.log[0], 900, 8.0, 2.0);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Teto de 1 entrada por dia, entrada forçada em toda barra, SL sempre tocado na própria barra.
+    fn teto_um(nome: &str, tempos: &[i64]) -> ResumoEpoca {
+        let c = Config { limiar_entrada: -1e9, max_trades_dia: 1.0, ..cfg() };
+        let barras: Vec<Barra> = tempos.iter().map(|&t| b(t, 100.0, 100.0, 98.0, 100.0, 0.0)).collect();
+        let dd = Dados { config: c, ponto: 0.25, stops_pts: 0.0, barras, m1: vec![] };
+        let d = pasta(nome);
+        let mut ag = agente_cfg(&d, &[(0, COMPRAR), (1, MANTER)], c);
+        let r = rodar_epoca(&mut ag, &dd, None).unwrap();
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+        r
+    }
+
+    #[test]
+    fn dia_e_da_barra_de_decisao() {
+        // B (dia 0) e C (dia 1): a decisão em C usa o dia de C, não o da barra fechada B → entra
+        let r = teto_um("dia_decisao", &[86400 - 1800, 86400 - 900, 86400]);
+        assert_eq!(r.trades, 2, "{:?}", r);
+    }
+
+    #[test]
+    fn limiar_baixo_respeita_teto_no_simulador() {
+        // limiar −1e9 entraria em toda barra; o teto limita a 1 por dia (2 dias, 3 barras cada)
+        let ts = [0, 900, 1800, 86400, 87300, 88200];
+        let r = teto_um("teto_dia", &ts);
+        assert_eq!(r.trades, 2, "{:?}", r);
+        let dias: Vec<i64> = r.trades_r.iter().map(|&(t, _)| t / 86400).collect();
+        assert_eq!(dias, vec![0, 1]);
+    }
+
+    #[test]
+    fn metricas_pf_e_dias() {
+        let dd = dados(vec![b(0, 1.0, 1.0, 1.0, 1.0, 0.0), b(900, 1.0, 1.0, 1.0, 1.0, 0.0), b(86400, 1.0, 1.0, 1.0, 1.0, 0.0)], vec![]);
+        let r = ResumoEpoca {
+            trades: 4,
+            soma_r: 1.0,
+            ganhos: 2,
+            trades_r: vec![(100, 2.0), (200, -1.0), (86500, -1.0), (86600, 1.0)],
+        };
+        let x = metricas(&r, &dd);
+        assert_eq!((x.trades, x.dias, x.max_perdas_seguidas), (4, 2, 2));
+        assert!((x.pf - 1.5).abs() < 1e-12 && (x.trades_por_dia - 2.0).abs() < 1e-12);
+        assert!((x.pct_dias_com_trade - 100.0).abs() < 1e-12 && (x.soma_r - 1.0).abs() < 1e-12);
+        assert!((x.acerto - 50.0).abs() < 1e-12);
+        let sem_perda = ResumoEpoca { trades: 1, trades_r: vec![(1, 1.0)], ..Default::default() };
+        assert!(metricas(&sem_perda, &dd).pf.is_infinite());
+        assert_eq!(metricas(&ResumoEpoca::default(), &dd).pf, 0.0);
     }
 }
