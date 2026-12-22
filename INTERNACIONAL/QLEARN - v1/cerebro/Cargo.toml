@@ -1,0 +1,16 @@
+[package]
+name = "qlearn_cerebro"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "qlearn_cerebro"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "qlearn"
+path = "src/bin/qlearn.rs"
+
+[profile.release]
+panic = "unwind"
+lto = true
