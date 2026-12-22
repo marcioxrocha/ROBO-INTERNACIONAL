@@ -1,6 +1,7 @@
 pub mod agente;
 pub mod arquivo;
 pub mod config;
+pub mod ffi;
 pub mod fonte;
 pub mod pacote;
 pub mod pausa;
