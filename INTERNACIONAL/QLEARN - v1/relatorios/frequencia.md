@@ -52,8 +52,8 @@ menos 100 trades (o período 2025–2026 não foi usado para escolher; ele só c
 | Faixa (trades/dia) | Cenário (kSL / kTP / limiar / teto) | Aprendizado 2021–2024, sem custo | Avaliação 2025–2026, sem custo | Avaliação 2025–2026, com custo | Testador US$ 300 (com custo, pausa ligada) |
 |---|---|---|---|---|---|
 | **0,3 a 0,5** | 1,0 / 1,5 / −0,005 / 2 | 0,30/dia · **PF 1,49** · +54,5 R · acerto 62% | 0,31/dia · **PF 1,07** · +5,5 R · acerto 52% | PF 0,62 · −37,5 R · acerto 38% | **−US$ 28,97** · PF 0,35 · DD 9,8% · 20 trades · pausou em 20/04/2025 |
-| **0,5 a 1** | 1,5 / 1,0 / 0,05 / sem teto | 0,69/dia · **PF 1,41** · +82,2 R · acerto 65% | 0,73/dia · **PF 0,99** · −1,9 R · acerto 60% | PF 0,69 · −55,9 R · acerto 50% | **−US$ 8,30** · PF 0,81 · DD 11,1% · 17 trades · pausou em 14/02/2025 |
-| **1 a 2** | 1,5 / 1,5 / 0,01 / sem teto | 1,24/dia · **PF 1,33** · +79,3 R · acerto 58% | 1,18/dia · **PF 0,99** · −2,3 R · acerto 55% | PF 0,64 · −69,6 R · acerto 45% | não testado (não foi finalista) |
+| **0,5 a 1** | 1,5 / 1,0 / 0,05 / sem teto | 0,69/dia · **PF 1,41** · +82,2 R · acerto 65% | 0,73/dia · **PF 0,988** · −1,9 R · acerto 60% | PF 0,69 · −55,9 R · acerto 50% | **−US$ 8,30** · PF 0,81 · DD 11,1% · 17 trades · pausou em 14/02/2025 |
+| **1 a 2** | 1,5 / 1,5 / 0,01 / sem teto | 1,24/dia · **PF 1,33** · +79,3 R · acerto 58% | 1,18/dia · **PF 0,985** · −2,3 R · acerto 55% | PF 0,64 · −69,6 R · acerto 45% | não testado (não foi finalista) |
 | **2 a 3** | 1,5 / 2,0 / −0,025 / sem teto | 2,96/dia · **PF 1,24** · +173,6 R · acerto 51% | 3,07/dia · **PF 0,96** · −18,0 R · acerto 47% | PF 0,53 · −313,0 R · acerto 36% | não testado (não foi finalista) |
 
 O que cada coluna quer dizer, em uma linha:
@@ -79,8 +79,11 @@ mas com custo ficou em 0,65.
 ## 2. Os finalistas no Testador (US$ 300, 01/01/2025 a 18/12/2026)
 
 Como nenhum dos 4 cenários escolhidos chegou a PF 1,2 sem custo em 2025–2026, os finalistas foram as **2 faixas de maior PF
-sem custo na avaliação**: 0,3–0,5/dia (PF 1,07) e 0,5–1/dia (PF 0,99). Cada um foi treinado de novo
-(50 passadas, sem spread) numa chave própria e a tabela nova repetiu exatamente os números da varredura.
+sem custo na avaliação**: 0,3–0,5/dia (PF 1,07) e 0,5–1/dia (PF 0,988, à frente da faixa 1–2, que
+ficou em 0,985). Cada um foi treinado de novo (50 passadas, sem spread) numa chave própria e a tabela
+nova repetiu exatamente os números da varredura. (A tabela do finalista 1 foi treinada mais uma vez
+depois dos testes no Testador, porque um teste rápido usou o mesmo magic e gravou nela; a tabela nova
+repetiu de novo os números da varredura no aprendizado e na avaliação, sem e com custo.)
 
 | | Finalista 1 (0,3–0,5/dia) | Finalista 2 (0,5–1/dia) |
 |---|---|---|
@@ -90,7 +93,7 @@ sem custo na avaliação**: 0,3–0,5/dia (PF 1,07) e 0,5–1/dia (PF 0,99). Cad
 | Maior queda (saldo / capital) | 9,8% / 10,3% | 11,1% / 12,2% |
 | Trades / acerto | 20 / 20% | 17 / 53% |
 | Trades por dia (até a pausa) | 0,18 | 0,38 |
-| Dias em que não abriu porque o risco no lote mínimo passava de 3% do saldo | 3 | 7 |
+| Dias com recusa porque o risco no lote mínimo passava de 3% do saldo (o log registra no máximo 1 por dia) | 3 | 7 |
 | Pausa de segurança | disparou em **20/04/2025** (acerto abaixo de 30%) e o robô não operou mais | disparou em **14/02/2025** (queda acima de 10%) e o robô não operou mais |
 
 Para ver o período inteiro, os dois também rodaram **sem a pausa** (só para informação;
@@ -102,11 +105,16 @@ Para ver o período inteiro, os dois também rodaram **sem a pausa** (só para i
 | PF | 0,70 | 0,70 |
 | Maior queda (saldo) | 32,8% | 55,7% |
 | Trades / por dia / acerto | 214 / 0,30 / 37% | 316 / 0,44 / 47% |
-| Dias com entrada recusada pelo risco no lote mínimo | 12 | 113 |
+| Dias com recusa pelo risco no lote mínimo (o log registra no máximo 1 por dia) | 12 | 113 |
 
-O PF sem pausa (0,70) bate com o PF "com custo" do treinador (0,62 e 0,69): o treinador e o Testador
+O PF sem pausa (0,70) fica perto do PF "com custo" do treinador (0,62 e 0,69): o treinador e o Testador
 contam a mesma história. O finalista 2 usa stop de 1,5 ATR; numa conta de US$ 300, o lote mínimo
-(0,01) com esse stop passa de 3% do saldo com frequência, por isso ele deixou de entrar em 113 dias.
+(0,01) com esse stop passa de 3% do saldo com frequência, por isso houve recusa em 113 dias.
+
+Teto de risco no lote mínimo: os testes acima usaram 3%; o arquivo da conta real (`real.set`) agora usa
+1%, igual ao risco por trade. Aceitar um risco maior no lote mínimo é escolha do usuário (input
+`InpRiscoMaxPct`): com US$ 300, 1% é US$ 3,00; um trade que no lote mínimo arrisca de US$ 3,40 a
+US$ 4,82 abre com 3%, mas não abre com 1%.
 
 ## 3. Conclusão
 
@@ -153,4 +161,21 @@ contam a mesma história. O finalista 2 usa stop de 1,5 ATR; numa conta de US$ 3
   mínimo 3%, pausa ligada, sem exploração.
 - O aprendizado de produção (magic 20261222) não foi alterado. As tabelas dos finalistas ficaram em
   `Common\Files\QLEARN\BTCUSD_M15_20261301_backtest.bin` e `BTCUSD_M15_20261302_backtest.bin`
-  (o usuário decide se ficam ou saem).
+  (o usuário decide se ficam ou saem). Os testes rápidos do teto e do risco usam o magic **20261309**,
+  só para teste.
+
+## 5. Conferir o teto por dia quando o robô é reiniciado no meio do dia (conta demo)
+
+Ao ser recolocado no gráfico, o robô conta no histórico as entradas que já fez hoje, para o teto por
+dia continuar valendo. Para conferir:
+
+1. Numa conta **demo** (hedging), gráfico BTCUSD M15, colocar o robô com o magic de teste **20261309**,
+   teto por dia 2 e limiar −1 (entra quase toda barra). Na aba Experts deve aparecer a linha
+   `entradas hoje (desde AAAA.MM.DD 00:00): 0; teto por dia 2`.
+2. Depois da 1ª entrada do dia, tirar o robô do gráfico e colocá-lo de novo com os mesmos ajustes, **no
+   mesmo tempo gráfico** (em outro tempo gráfico ele usa outra tabela). A linha deve dizer
+   `entradas hoje (desde ...): 1; teto por dia 2`.
+3. Depois da 2ª entrada, reiniciar de novo: a linha deve dizer `entradas hoje (desde ...): 2`, e o robô
+   não abre mais nada até a meia-noite do servidor. Depois dela, volta a entrar.
+4. No fim, tirar os arquivos `BTCUSD_M15_20261309_*` da pasta `Common\Files\QLEARN` (mover para uma
+   pasta de backup), para não misturar com outros testes.
