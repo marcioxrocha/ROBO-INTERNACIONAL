@@ -489,7 +489,7 @@ fn campos(l: &str) -> Vec<&str> {
 }
 
 const CAB_MENSAL: &str =
-    "janela;cenario;mes;custo;trades;dias;trades_dia;soma_r;pf;acerto;max_perdas;meses_janela;pct_meses_positivos";
+    "janela;cenario;mes;custo;trades;dias;trades_dia;soma_r;pf;acerto;max_perdas;meses_janela;pct_meses_positivos;meses_avaliados";
 
 #[test]
 fn mensal_gera_linhas() {
@@ -508,12 +508,12 @@ fn mensal_gera_linhas() {
     assert_eq!(linhas.len(), 1 + 36 + 12, "{}", t);
     assert_eq!(linhas[0], CAB_MENSAL);
     for l in &linhas[1..] {
-        assert_eq!(campos(l).len(), 13, "{}", l);
+        assert_eq!(campos(l).len(), 14, "{}", l);
     }
     let mensais: Vec<Vec<&str>> = linhas[1..].iter().map(|l| campos(l)).filter(|c| c[2] != "TOTAL").collect();
     let totais: Vec<Vec<&str>> = linhas[1..].iter().map(|l| campos(l)).filter(|c| c[2] == "TOTAL").collect();
     assert_eq!((mensais.len(), totais.len()), (36, 12));
-    assert!(mensais.iter().all(|c| c[12].is_empty() && !c[11].is_empty()));
+    assert!(mensais.iter().all(|c| c[12].is_empty() && c[13].is_empty() && !c[11].is_empty()));
     for tot in &totais {
         let parte: Vec<&Vec<&str>> =
             mensais.iter().filter(|c| c[0] == tot[0] && c[1] == tot[1] && c[3] == tot[3]).collect();
@@ -524,6 +524,7 @@ fn mensal_gera_linhas() {
         let pos = parte.iter().filter(|c| c[7].parse::<f64>().unwrap() > 0.0).count() as f64;
         let pct: f64 = tot[12].parse().unwrap();
         assert!((pct - pos / 3.0 * 100.0).abs() < 0.001, "{:?} pos {}", tot, pos);
+        assert_eq!(tot[13], "3");
         let r: f64 = tot[7].parse().unwrap();
         let rs: f64 = parte.iter().map(|c| c[7].parse::<f64>().unwrap()).sum();
         assert!((r - rs).abs() < 0.0005 * 3.0, "{:?}", tot);
@@ -643,5 +644,30 @@ fn mensal_fixa_reaproveita_tabela() {
     let f: Vec<Vec<&str>> = t.lines().skip(1).map(campos).filter(|c| c[0] == "fixa").collect();
     assert_eq!(f.len(), 3 * 2 + 2, "{}", t);
     assert!(f.iter().filter(|c| c[2] != "TOTAL").all(|c| c[11] == "3"), "meses do período de treino da fixa");
+    let _ = std::fs::remove_dir_all(&raiz);
+}
+
+#[test]
+fn mensal_continuar_reaproveita_sem_treinar() {
+    let raiz = pasta("mensal_cont");
+    let csv = csv_6_meses(&raiz);
+    let cen = cenarios(&raiz, &["a;1;2;0;0"]);
+    let (out1, out2, trab) = (raiz.join("m1.csv"), raiz.join("m2.csv"), raiz.join("trab"));
+    let base = ["--inicio", "2025-01", "--fim", "2025-02", "--janelas", "3,fixa", "--epocas", "2", "--epocas-fixa", "2", "--trabalho", s(&trab)];
+    ok(&mensal(&csv, &cen, &out1, &base));
+    let arqs = [
+        bin(&trab.join("3").join("1_2").join("2025-01")),
+        bin(&trab.join("3").join("1_2").join("2025-02")),
+        bin(&trab.join("fixa").join("1_2")),
+    ];
+    let antes: Vec<Vec<u8>> = arqs.iter().map(|a| std::fs::read(a).unwrap()).collect();
+    let mut com = base.to_vec();
+    com.push("--continuar");
+    let o = mensal(&csv, &cen, &out2, &com);
+    ok(&o);
+    assert!(erro(&o).contains("reaproveitada"), "{}", erro(&o));
+    let depois: Vec<Vec<u8>> = arqs.iter().map(|a| std::fs::read(a).unwrap()).collect();
+    assert_eq!(antes, depois, "tabelas existentes não podem ser treinadas de novo");
+    assert_eq!(std::fs::read_to_string(&out1).unwrap(), std::fs::read_to_string(&out2).unwrap());
     let _ = std::fs::remove_dir_all(&raiz);
 }

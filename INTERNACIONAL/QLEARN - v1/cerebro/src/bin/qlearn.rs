@@ -20,9 +20,11 @@ const USO: &str = "uso:
   qlearn avaliar --dados <pasta> --csv <pasta> --chave <k> [--eps <x>] [--sem-spread] [--log-decisoes <arq>]
   qlearn varrer --csv <pasta> [--csv-aval <pasta>] --chave <k> --epocas <N> --ksl <lista> --ktp <lista>
                 --limiares <lista> --tetos <lista> [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
+                (varrer --continuar SOMA epocas as tabelas existentes)
   qlearn mensal --csv <pasta>[,<pasta>...] --chave <k> --inicio AAAA-MM --fim AAAA-MM --janelas <lista|peso|fixa>
                 --epocas <N> --cenarios <arq> [--meia-vida <meses>] [--fixa-ate AAAA-MM] [--epocas-fixa <N>]
                 [--sem-spread] --saida <arq.csv> [--trabalho <pasta> [--continuar]]
+                (mensal --continuar REAPROVEITA as tabelas existentes, sem treinar)
   qlearn inspecionar --dados <pasta> --chave <k> [--pacote <arq>] [--peso-demo 3] --saida <csv>
   qlearn empacotar --dados <pasta> --chave <k> --destino <pasta>
   qlearn desempacotar --pacote <arq> --dados <pasta> [--substituir]";
@@ -518,7 +520,13 @@ fn nome_mes((a, m): (i64, i64)) -> String {
 // ---------------------------------------------------------------- mensal
 
 const CABECALHO_MENSAL: &str =
-    "janela;cenario;mes;custo;trades;dias;trades_dia;soma_r;pf;acerto;max_perdas;meses_janela;pct_meses_positivos";
+    "janela;cenario;mes;custo;trades;dias;trades_dia;soma_r;pf;acerto;max_perdas;meses_janela;pct_meses_positivos;meses_avaliados";
+
+/// Peso de uma barra de `tempo` para um mês que começa em `t_ini`: 0,5^(idade em meses / meia-vida).
+fn peso_idade(tempo: i64, t_ini: i64, meia_vida: f64) -> f64 {
+    let idade = (t_ini - tempo) as f64 / SEGUNDOS_MES_MEDIO;
+    0.5f64.powf(idade / meia_vida)
+}
 
 /// Segundos de um mês médio (30,4375 dias), a unidade de idade do `peso`.
 const SEGUNDOS_MES_MEDIO: f64 = 30.4375 * 86_400.0;
@@ -636,9 +644,9 @@ struct Acumulado {
     positivos: u32,
 }
 
-fn linha_mensal(janela: &str, cenario: &str, mes: &str, custo: &str, m: &Metricas, extra: (String, String)) -> String {
+fn linha_mensal(janela: &str, cenario: &str, mes: &str, custo: &str, m: &Metricas, extra: (String, String, String)) -> String {
     format!(
-        "{};{};{};{};{};{};{};{};{};{};{};{};{}",
+        "{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
         janela,
         cenario,
         mes,
@@ -651,7 +659,8 @@ fn linha_mensal(janela: &str, cenario: &str, mes: &str, custo: &str, m: &Metrica
         num4(m.acerto),
         m.max_perdas_seguidas,
         extra.0,
-        extra.1
+        extra.1,
+        extra.2
     )
 }
 
@@ -728,6 +737,21 @@ struct ConfigMensal<'a> {
     meia_vida: f64,
     sem_treino: bool,
     continuar: bool,
+}
+
+fn treinar_ou_reaproveitar(
+    cfg: &ConfigMensal,
+    pasta: &Path,
+    c: Config,
+    d: &mut Dados,
+    epocas: u32,
+    peso: Option<&dyn Fn(i64) -> f64>,
+) -> R<()> {
+    if cfg.continuar && caminho_fonte(pasta, cfg.chave, Fonte::Backtest).exists() {
+        eprintln!("{}: tabela reaproveitada", pasta.display());
+        return Ok(());
+    }
+    treinar_tabela(pasta, cfg.chave, c, d, epocas, peso)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -814,7 +838,7 @@ fn mensal_tudo(
         }
         for &(ksl, ktp) in pares {
             let t = Instant::now();
-            treinar_tabela(&pasta_par(&Janela::Fixa, ksl, ktp), chave, config_treino(ksl, ktp), &mut d, cfg.epocas_fixa, None)?;
+            treinar_ou_reaproveitar(cfg, &pasta_par(&Janela::Fixa, ksl, ktp), config_treino(ksl, ktp), &mut d, cfg.epocas_fixa, None)?;
             eprintln!("fixa ksl {} ktp {}: treinada em {:.1}s ({} epocas)", ksl, ktp, t.elapsed().as_secs_f64(), cfg.epocas_fixa);
         }
     }
@@ -854,13 +878,10 @@ fn mensal_tudo(
                         eprintln!("aviso: {} janela {} sem barras de treino antes do mes: pulada", nome_mes(mes), j.nome());
                         continue;
                     }
-                    let peso = |tempo: i64| -> f64 {
-                        let idade = (t_ini - tempo) as f64 / SEGUNDOS_MES_MEDIO;
-                        0.5f64.powf(idade / cfg.meia_vida)
-                    };
+                    let peso = |tempo: i64| peso_idade(tempo, t_ini, cfg.meia_vida);
                     for &(ksl, ktp) in pares {
                         let p = if *j == Janela::Peso { Some(&peso as &dyn Fn(i64) -> f64) } else { None };
-                        treinar_tabela(&pasta_mes(j, ksl, ktp, mes), chave, config_treino(ksl, ktp), &mut tr, cfg.epocas, p)?;
+                        treinar_ou_reaproveitar(cfg, &pasta_mes(j, ksl, ktp, mes), config_treino(ksl, ktp), &mut tr, cfg.epocas, p)?;
                     }
                     meses_cobertos(&tr)
                 }
@@ -877,7 +898,7 @@ fn mensal_tudo(
                     writeln!(
                         w,
                         "{}",
-                        linha_mensal(&j.nome(), &c.nome, &nome_mes(mes), nome_custo, &met, (meses_janela.to_string(), String::new()))
+                        linha_mensal(&j.nome(), &c.nome, &nome_mes(mes), nome_custo, &met, (meses_janela.to_string(), String::new(), String::new()))
                     )
                     .map_err(erro_s)?;
                     let ac = &mut acum[idx(ji, ci, k)];
@@ -911,11 +932,14 @@ fn mensal_tudo(
                 writeln!(
                     w,
                     "{}",
-                    linha_mensal(&j.nome(), &c.nome, "TOTAL", nome_custo, &met, (String::new(), num4(pct)))
+                    linha_mensal(&j.nome(), &c.nome, "TOTAL", nome_custo, &met, (String::new(), num4(pct), ac.meses.to_string()))
                 )
                 .map_err(erro_s)?;
             }
         }
+    }
+    if acum.iter().all(|a| a.meses == 0) {
+        eprintln!("aviso: nenhum mes foi avaliado (sem barras no periodo ou nas janelas): so o cabecalho foi gravado");
     }
     eprintln!("teste mes a mes concluido: {}", saida.display());
     w.flush().map_err(erro_s)
@@ -967,6 +991,16 @@ mod testes {
         for ruim in ["2025", "2025-13", "2025-00", "25-01", "2025-1", "abcd-ef", "2025/01", ""] {
             assert!(ler_mes(ruim, "--inicio").is_err(), "{}", ruim);
         }
+    }
+
+    #[test]
+    fn peso_idade_meia_vida() {
+        let t_ini = 1_735_689_600;
+        let mes = (30.4375 * 86_400.0) as i64;
+        assert_eq!(peso_idade(t_ini, t_ini, 6.0), 1.0);
+        assert!((peso_idade(t_ini - 6 * mes, t_ini, 6.0) - 0.5).abs() < 1e-6);
+        assert!((peso_idade(t_ini - 12 * mes, t_ini, 6.0) - 0.25).abs() < 1e-6);
+        assert!((peso_idade(t_ini - 3 * mes, t_ini, 3.0) - 0.5).abs() < 1e-6);
     }
 
     #[test]
