@@ -59,7 +59,7 @@ bool     g_sem_trava = false;  // Real/Demo sem a trava (outra instancia usa a c
 double   g_pk_geracao = -1.0;  // Real: geracao e data do pacote em uso (avisa quando muda)
 double   g_pk_criado  = -1.0;
 string   g_ult_aviso = "";     // ultimo aviso da DLL (painel)
-long     g_dia_log_risco = -1; // Testador: ultimo dia com a linha "risco no lote minimo" (1 por dia)
+long     g_dia_log_risco = -1; // ultimo dia com a linha "risco no lote minimo" (1 por dia)
 
 #define QL_MAX_TENTATIVAS 10   // leituras de indicador por barra antes de desistir dela
 #define QL_MAX_SEM_SAIDA  3    // barras esperando o historico confirmar a saida
@@ -338,6 +338,13 @@ bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
       lote = MathFloor(vmax / passo + 1e-9) * passo;
    int dig_lote = (int)MathMax(0.0, MathCeil(-MathLog10(passo) - 1e-9));
    lote = NormalizeDouble(lote, dig_lote);
+   if(lote < vmin && d.mult_lote <= 0.0)
+     {
+      // mult_lote 0 = regime desligado: nunca usa o lote minimo (recusa como antes)
+      if(!g_tester || InpLogDetalhado)
+         PrintFormat("QLEARN nao abre: mult_lote %.2f no regime %s", d.mult_lote, QlNomeRegime((int)d.regime));
+      return false;
+     }
    if(lote < vmin)
      {
       // conta pequena: o lote pelo risco fica abaixo do minimo da corretora. Usa o minimo so se o
@@ -346,9 +353,9 @@ bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
       double teto      = saldo * InpRiscoMaxPct / 100.0;
       if(risco_min > teto)
         {
-         // sempre registra; no Testador no maximo 1 linha por dia (logs de GB)
+         // sempre registra, no maximo 1 linha por dia do servidor (em todos os ambientes)
          long hoje = (long)TimeCurrent() / 86400;
-         if(!g_tester || hoje != g_dia_log_risco)
+         if(hoje != g_dia_log_risco)
            {
             g_dia_log_risco = hoje;
             PrintFormat("QLEARN nao abre: risco no lote minimo %.2f > teto %.2f (lote minimo %.4f, saldo %.2f, InpRiscoMaxPct %.2f%%)",
