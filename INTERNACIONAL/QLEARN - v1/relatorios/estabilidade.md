@@ -18,7 +18,8 @@ por puro acaso, se as mudanças resolveram, e como fica o mês a mês com o trei
 - **Tabela média:** a tabela feita juntando as tabelas de várias sementes (cada nota é a média das notas das
   sementes, pesada pelo número de visitas). É ela que decide os trades no treino novo.
 - **Mínimo de visitas:** quantas vezes o treino precisa ter passado por uma situação (e testado aquela
-  entrada) para o robô aceitar entrar nela; abaixo disso, fica de fora. 0 = sem mínimo (como antes).
+  entrada), somando todas as passadas do treino (e todas as sementes, na tabela média), para o robô aceitar
+  entrar nela; abaixo disso, fica de fora. 0 = sem mínimo (como antes).
 - **Ruído (barulho) do treino:** quanto o resultado muda só por trocar a semente; uma diferença menor que
   isso não prova nada.
 - **Desvio:** o tamanho típico da variação de uma semente para outra (desvio-padrão); a faixa mín.–máx.
@@ -42,7 +43,8 @@ por puro acaso, se as mudanças resolveram, e como fica o mês a mês com o trei
   da média das sementes), mas **ainda não é estável**: com uma barra a menos, o f03_05 ainda vai de 216
   para 69 trades e o f1_2 de 1.572 para 367.
 - **Mês a mês com o treino novo:** sem custo, PF médio 0,93 a 0,99 em todas as janelas (antes 0,91 a 1,00);
-  com custo, 0,54 a 0,62 (antes 0,47 a 0,53), só porque opera menos (0,7 a 1,2 trade/dia, antes 1,7 a 2,6).
+  com custo, 0,54 a 0,62 (antes 0,47 a 0,53), em boa parte porque opera menos (0,7 a 1,2 trade/dia, antes
+  1,7 a 2,6).
   Nenhuma janela bate a fixa; nenhuma linha chega a PF 1 com custo.
 - **O robô NÃO vai para conta real.**
 
@@ -69,7 +71,8 @@ O que isso mostra:
   semente, o mesmo cenário cai em outra faixa.
 - **A semente 0 é exatamente a tabela da varredura** (`frequencia.md`): f03_05 com 226 trades e PF 1,07,
   f1_2 com 845 e 0,99, sl08_tp3 com 388 e 1,25. E os números da "fixa deste teste" do `mes_a_mes.md`
-  (960 trades, 208, 17) caem **dentro** da faixa das 10 sementes. Ou seja: a "barra a mais" não mudou o
+  caem dentro da faixa das 10 sementes ou perto dela (960 e 17 dentro; 208 pouco abaixo da menor semente,
+  256). Ou seja: a "barra a mais" não mudou o
   mercado que o robô viu; ela só trocou o sorteio, como se fosse outra semente.
 - **O PF sem custo varia ±0,04 a ±0,11 nos 4 cenários de faixa** (±0,27 no sl08_tp3). Qualquer diferença de
   PF menor que isso, entre janelas ou cenários treinados com uma semente só, não prova nada. As vantagens de
@@ -88,7 +91,8 @@ O mesmo teste com mínimo de visitas 0, 10, 30 e 100 (médias das 10 sementes, s
 | f2_3 | 5,19 / 5,19 / 5,19 / 5,18 | 1,02 / 1,02 / 1,02 / 1,02 | 0,04 / 0,04 / 0,04 / 0,04 |
 | sl08_tp3 | 0,37 / 0,37 / 0,37 / 0,37 | 1,11 / 1,10 / 1,09 / 1,07 | 0,27 / 0,24 / 0,27 / 0,27 |
 
-Com 4 anos e 50 passadas de treino, quase toda situação em que a tabela manda entrar já foi visitada
+O desvio de trades/dia também é o mesmo com qualquer mínimo (0,57 / 1,27 / 0,62 / 2,35 / 0,59, nessa
+ordem de cenários). Com 4 anos e 50 passadas de treino, quase toda situação em que a tabela manda entrar já foi visitada
 centenas de vezes: o mínimo de visitas (até 100) corta no máximo uns poucos trades em 2 anos. A suspeita do
 `mes_a_mes.md` ("o robô entra em situações que nunca viu") **não é o que causa** a variação na tabela fixa.
 A variação vem de as notas de "entrar" e "ficar de fora" serem quase iguais e mudarem de lado conforme o
@@ -134,8 +138,9 @@ resultado. Conferido mês a mês em 2025–2026 (24 meses), totais; formato: tra
 | sl08_tp3 | 17 / 0,02 / 0,52 (poucos trades) | 388 / 0,54 / 1,25 | 84 / 0,12 / 0,89 (poucos trades) | 77 / 0,11 / 1,25 (poucos trades) | 0,22 / 0,65 | 0,53 / 0,60 |
 | sl08_tp3_l03 (registro) | 0 | 75 (poucos trades) | 14 (poucos trades) | 14 (poucos trades) | — | — |
 
-- **Melhorou em 3 cenários:** no f05_1 (341 contra 382 trades), no f2_3 (688 contra 528) e no sl08_tp3 (84
-  contra 77) a barra a mais quase não muda mais o número de trades.
+- **Melhorou em 2 cenários:** no f05_1 (341 contra 382 trades, PF 1,05 e 1,08) e no f2_3 (688 contra 528,
+  PF 0,98 e 1,04) a barra a mais quase não muda mais o resultado. No sl08_tp3 o número de trades ficou
+  parecido (84 e 77), mas o PF ainda pula de 0,89 para 1,25; com menos de 100 trades, não dá para julgar.
 - **Não melhorou em 2:** no f03_05 os trades ainda triplicam (69 → 216) e o PF vai de 0,85 para 1,09 — uma
   diferença de PF **maior** que a de antes (0,24 contra 0,15). No f1_2 os trades ainda quadruplicam
   (367 → 1.572), como antes (208 → 846, ao contrário).
@@ -202,12 +207,12 @@ peso por idade 0,95, fixa 1,02 (antes: 0,94 / 1,00 / 0,99 / 1,01 / 1,00).
 
 O que dá para ler:
 
-- **O robô opera menos** (de 2 a 2,6 trades/dia em média para 0,7 a 1,2), porque a tabela média só entra onde
+- **O robô opera menos** (de 1,7 a 2,6 trades/dia em média para 0,7 a 1,2), porque a tabela média só entra onde
   as sementes concordam. No f2_3 as janelas caíram de 6–8 trades/dia para 1–2.
 - **Sem custo, nada mudou de verdade:** a média dos 5 cenários continua entre 0,93 e 0,99 em todas as
   janelas. Nenhuma janela fica acima da fixa (1,02 nos 4 de faixa) por mais que o ruído do treino.
   **Dar mais peso ao recente continua sem mostrar ganho.**
-- **Com custo melhorou um pouco, mas só porque opera menos:** a média passou de 0,47–0,53 para 0,54–0,62, e
+- **Com custo melhorou um pouco, em boa parte porque opera menos:** a média passou de 0,47–0,53 para 0,54–0,62, e
   o % de meses positivos com custo subiu em muitas linhas. Mesmo assim, **nenhuma linha chega a PF 1 com
   custo**; a melhor é a fixa no f05_1, com 0,84 (341 trades em 2 anos).
 - O mínimo de visitas 30 corta pouco também aqui: repetindo a avaliação com mínimo 0 (as mesmas tabelas),
@@ -217,11 +222,11 @@ O que dá para ler:
 ## 5. Conclusão
 
 - **O treino ficou estável? Não.** Treinar várias sementes e usar a média ajuda (o robô fica mais calmo,
-  opera menos e o número de trades deixa de pular em 3 dos 5 cenários), mas no teste da "barra a menos" o
+  opera menos e o resultado deixa de pular em 2 dos 5 cenários), mas no teste da "barra a menos" o
   f03_05 ainda vai de 69 para 216 trades e o f1_2 de 367 para 1.572. Uma estratégia ainda pode mudar 3 a 4
   vezes de frequência por um detalhe dos dados.
-- **Qual mínimo de visitas equilibra estabilidade e número de trades? Nenhum faz diferença.** De 0 a 100,
-  o resultado praticamente não muda: as situações em que o robô entra já foram vistas muitas vezes no treino.
+- **Qual mínimo de visitas equilibra estabilidade e número de trades? Nenhum dos valores testados faz
+  diferença.** De 0 a 100 visitas (somadas em todas as passadas do treino), o resultado praticamente não muda: as situações em que o robô entra já foram vistas muitas vezes no treino.
   O problema não é "entrar no escuro"; é que, para o robô, entrar e ficar de fora valem quase o mesmo, e o
   sorteio do treino decide o lado. O mínimo de 30 pode ficar (não atrapalha), mas não resolve.
 - **Sobrou vantagem sem custo? Não dá para afirmar.** Nos 4 cenários de faixa, as tabelas médias ficam entre PF 0,85 e
@@ -276,7 +281,7 @@ Tudo com `INTERNACIONAL/QLEARN - v1/cerebro/target/release/qlearn.exe`, rodando 
 - **Conferência:** a semente 0 do ruído repete exatamente a varredura de `frequencia.md` (f03_05: 226
   trades, PF 1,07; f1_2: 845, 0,99; sl08_tp3: 388, 1,25).
 - **Detalhe do mínimo de visitas na tabela média:** a contagem de visitas da tabela média é a **soma** das
-  sementes e de todas as passadas do treino; com 10 sementes, mínimo 30 equivale a ~3 visitas por semente.
+  sementes e de todas as passadas do treino; com 10 sementes, mínimo 30 equivale a ~3 visitas por semente, somando as 50 passadas.
   Como o mínimo quase não muda nada nem numa semente só, isso não altera as conclusões.
 - Cenários (kSL / kTP / limiar / teto): f03_05 = 1,0 / 1,5 / −0,005 / 2; f05_1 = 1,5 / 1,0 / 0,05 / sem teto;
   f1_2 = 1,5 / 1,5 / 0,01 / sem teto; f2_3 = 1,5 / 2,0 / −0,025 / sem teto; sl08_tp3 = 0,8 / 3,0 / −0,001 / 2;
