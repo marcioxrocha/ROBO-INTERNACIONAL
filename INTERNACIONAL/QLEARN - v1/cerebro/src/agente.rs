@@ -496,7 +496,17 @@ impl Agente {
         let t = self.tabela_decisao();
         let limiar = if reg == REGIME_CAOS { self.c.limiar_entrada.max(self.c.margem_caos) } else { self.c.limiar_entrada };
         let pode_entrar = self.c.max_trades_dia < 0.5 || self.entradas_hoje < self.c.max_trades_dia as u32;
-        let (a, exploracao) = escolher(t, lado, s, eps, limiar, pode_entrar, &mut rng);
+        let (mut a, exploracao) = escolher(t, lado, s, eps, limiar, pode_entrar, &mut rng);
+        // entrada pela tabela (não por exploração) numa célula com poucas visitas: fica de fora
+        let x = self.c.min_visitas;
+        if !exploracao
+            && (a == COMPRAR || a == VENDER)
+            && x.is_finite()
+            && x >= 0.5
+            && t.n[0][s as usize][a as usize] < x.round() as u32
+        {
+            a = MANTER;
+        }
         let q = t.q[lado as usize][s as usize][a as usize];
         self.guardar_rng(rng);
         if a == COMPRAR || a == VENDER {
@@ -1596,6 +1606,78 @@ mod testes {
         // no dia seguinte volta a operar
         assert_ne!(ag.decidir(&obs_dia(37, 20001.0), 0).acao, MANTER as f64);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn c_minv(minv: f64) -> Config {
+        Config { limiar_entrada: -0.5, min_visitas: minv, ..c0() }
+    }
+
+    #[test]
+    fn min_visitas_bloqueia_estado_nunca_visto() {
+        let d = pasta("minv_bloqueia");
+        // Q(comprar) = 0 = Q(manter): com limiar -0,5 entraria; sem visitas, nao
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_minv(1.0)).unwrap();
+        assert_eq!(ag.decidir(&obs(37), 0).acao, MANTER as f64);
+        let _ = std::fs::remove_dir_all(&d);
+        // sem a regra entra
+        let d = pasta("minv_sem_regra");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_minv(0.0)).unwrap();
+        assert_ne!(ag.decidir(&obs(37), 0).acao, MANTER as f64);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn min_visitas_libera_com_visitas_suficientes() {
+        let d = pasta("minv_libera");
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_minv(3.0)).unwrap();
+        ag.bt.as_mut().unwrap().tabela.n[0][37][COMPRAR as usize] = 2;
+        assert_eq!(ag.decidir(&obs(37), 0).acao, MANTER as f64);
+        ag.bt.as_mut().unwrap().tabela.n[0][37][COMPRAR as usize] = 3;
+        assert_eq!(ag.decidir(&obs(37), 0).acao, COMPRAR as f64);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn min_visitas_nao_afeta_exploracao() {
+        let d = pasta("minv_explora");
+        let c = Config { eps_ini: 1.0, eps_min: 1.0, ..c_minv(100.0) };
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c).unwrap();
+        let mut entradas = 0;
+        for _ in 0..40 {
+            let dec = ag.decidir(&obs(37), 0);
+            if dec.acao == COMPRAR as f64 || dec.acao == VENDER as f64 {
+                assert_eq!(dec.exploracao, 1.0);
+                entradas += 1;
+            }
+        }
+        assert!(entradas > 0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn min_visitas_nao_conta_no_teto() {
+        let d = pasta("minv_teto");
+        let c = Config { max_trades_dia: 1.0, ..c_minv(1.0) };
+        let mut ag = abrir(&d, &d, K, Ambiente::Treino, c).unwrap();
+        for _ in 0..5 {
+            assert_eq!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        }
+        // a celula ganha visitas: a vaga do dia continua livre
+        ag.bt.as_mut().unwrap().tabela.n[0][37][COMPRAR as usize] = 1;
+        assert_eq!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, COMPRAR as f64);
+        assert_eq!(ag.decidir(&obs_dia(37, 20000.0), 0).acao, MANTER as f64);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn min_visitas_arredonda_e_ignora_invalidos() {
+        for (x, bloqueia) in [(0.4, false), (0.5, true), (f64::NAN, false), (f64::INFINITY, false), (-3.0, false)] {
+            let d = pasta("minv_valores");
+            let mut ag = abrir(&d, &d, K, Ambiente::Treino, c_minv(x)).unwrap();
+            let a = ag.decidir(&obs(37), 0).acao;
+            assert_eq!(a == MANTER as f64, bloqueia, "min_visitas = {}", x);
+            let _ = std::fs::remove_dir_all(&d);
+        }
     }
 
     #[test]

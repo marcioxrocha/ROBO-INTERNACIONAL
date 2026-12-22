@@ -63,6 +63,30 @@ pub fn combinar(b: &Tabela, d: Option<&Tabela>, peso_demo: f64) -> Tabela {
     r
 }
 
+/// Media das tabelas ponderada pelas visitas: `Q = soma(Ni*Qi)/soma(Ni)` (0 se `soma(Ni) = 0`);
+/// `N = soma(Ni)` saturando. Sem tabelas devolve uma tabela vazia.
+pub fn media_ponderada(tabelas: &[&Tabela]) -> Tabela {
+    let mut r = Tabela::nova();
+    for l in 0..LADOS {
+        for s in 0..ESTADOS {
+            for a in 0..ACOES {
+                let mut den = 0.0f64;
+                let mut num = 0.0f64;
+                let mut n: u32 = 0;
+                for t in tabelas {
+                    let ni = t.n[l][s][a];
+                    den += ni as f64;
+                    num += ni as f64 * t.q[l][s][a];
+                    n = n.saturating_add(ni);
+                }
+                r.q[l][s][a] = if den > 0.0 { num / den } else { 0.0 };
+                r.n[l][s][a] = n;
+            }
+        }
+    }
+    r
+}
+
 /// Acoes permitidas por lado: sem posicao `[manter, comprar, vender]`; com posicao `[manter, fechar]`.
 pub fn acoes_validas(lado: u8) -> &'static [u8] {
     if lado == SEM_POSICAO {
@@ -116,6 +140,47 @@ mod testes {
         let c = combinar(&Tabela::nova(), Some(&Tabela::nova()), 3.0);
         assert_eq!(c.q[0][0][0], 0.0);
         assert_eq!(c, Tabela::nova());
+    }
+
+    #[test]
+    fn media_ponderada_celulas_parciais() {
+        let mut t1 = Tabela::nova();
+        let mut t2 = Tabela::nova();
+        let mut t3 = Tabela::nova();
+        t1.q[0][7][1] = 1.0;
+        t1.n[0][7][1] = 3;
+        t2.q[0][7][1] = 9.0; // sem visitas: nao pesa
+        t3.q[0][7][1] = -1.0;
+        t3.n[0][7][1] = 1;
+        let m = media_ponderada(&[&t1, &t2, &t3]);
+        assert!((m.q[0][7][1] - 0.5).abs() < 1e-12);
+        assert_eq!(m.n[0][7][1], 4);
+        // celula que ninguem visitou: 0, sem NaN
+        assert_eq!(m.q[2][50][3], 0.0);
+        assert_eq!(m.n[2][50][3], 0);
+    }
+
+    #[test]
+    fn media_ponderada_uma_tabela_igual() {
+        let mut t = Tabela::nova();
+        t.q[1][37][3] = 0.7;
+        t.n[1][37][3] = 12;
+        t.q[0][5][0] = -2.5;
+        t.n[0][5][0] = 1;
+        let m = media_ponderada(&[&t]);
+        assert!((m.q[1][37][3] - 0.7).abs() < 1e-12);
+        assert!((m.q[0][5][0] + 2.5).abs() < 1e-12);
+        assert_eq!(m.n, t.n);
+        assert_eq!(media_ponderada(&[]), Tabela::nova());
+    }
+
+    #[test]
+    fn media_ponderada_n_satura() {
+        let mut a = Tabela::nova();
+        let mut b = Tabela::nova();
+        a.n[0][0][0] = u32::MAX;
+        b.n[0][0][0] = 5;
+        assert_eq!(media_ponderada(&[&a, &b]).n[0][0][0], u32::MAX);
     }
 
     #[test]

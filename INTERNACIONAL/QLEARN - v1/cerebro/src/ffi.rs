@@ -138,7 +138,7 @@ fn caminho(w: &[u16]) -> PathBuf {
 /// Abre um agente. Devolve o handle (> 0) ou um código negativo.
 ///
 /// # Safety
-/// Strings nulas ou UTF-16 terminadas em zero; `cfg` nulo ou apontando para 69 `f64`.
+/// Strings nulas ou UTF-16 terminadas em zero; `cfg` nulo ou apontando para 70 `f64`.
 #[no_mangle]
 pub unsafe extern "C" fn ql_abrir(pasta_dados: *const u16, pasta_pacote: *const u16, chave: *const u16, ambiente: i32, cfg: *const Config) -> i32 {
     proteger("ql_abrir", || {

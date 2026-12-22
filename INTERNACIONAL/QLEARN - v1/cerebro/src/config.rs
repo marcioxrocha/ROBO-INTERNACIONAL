@@ -4,7 +4,10 @@
 pub const VERSAO_CODIFICACAO: u32 = 1;
 
 /// Número de valores `f64` da configuração.
-pub const N_CAMPOS: usize = 69;
+pub const N_CAMPOS: usize = 70;
+
+/// Quantidade de valores do formato intermediário (com limiar de entrada e teto diário, sem `min_visitas`).
+pub const N_CAMPOS_69: usize = 69;
 
 /// Quantidade de valores da configuração antiga (sem limiar de entrada e teto diário).
 pub const N_CAMPOS_ANTIGO: usize = 67;
@@ -62,6 +65,10 @@ pub struct Config {
     pub limiar_entrada: f64,
     /// Máximo de entradas por dia; 0 = sem teto.
     pub max_trades_dia: f64,
+    // 69 (fora do hash)
+    /// Mínimo de visitas da célula (sem posição, estado, ação) para uma entrada por exploração
+    /// da tabela; `< 0,5` = sem regra.
+    pub min_visitas: f64,
 }
 
 impl Default for Config {
@@ -109,6 +116,7 @@ impl Default for Config {
             pausa_aprender: 0.0,
             limiar_entrada: 0.0,
             max_trades_dia: 0.0,
+            min_visitas: 0.0,
         }
     }
 }
@@ -136,10 +144,10 @@ impl Config {
         fnv1a64(&buf)
     }
 
-    /// Reconstrói a configuração a partir de 69 valores na ordem da struct, ou de 67 (formato
-    /// antigo: `limiar_entrada` e `max_trades_dia` ficam no padrão).
+    /// Reconstrói a configuração a partir de 70 valores na ordem da struct, ou de 69 (`min_visitas`
+    /// no padrão) ou 67 (formato antigo: `limiar_entrada`, `max_trades_dia` e `min_visitas` no padrão).
     pub fn de_slice(v: &[f64]) -> Option<Config> {
-        if v.len() != N_CAMPOS && v.len() != N_CAMPOS_ANTIGO {
+        if v.len() != N_CAMPOS && v.len() != N_CAMPOS_69 && v.len() != N_CAMPOS_ANTIGO {
             return None;
         }
         let mut c = Config::default();
@@ -183,14 +191,17 @@ impl Config {
         c.mult_tp.copy_from_slice(&v[46..56]);
         c.mult_lote.copy_from_slice(&v[56..66]);
         c.pausa_aprender = v[66];
-        if v.len() == N_CAMPOS {
+        if v.len() >= N_CAMPOS_69 {
             c.limiar_entrada = v[67];
             c.max_trades_dia = v[68];
+        }
+        if v.len() == N_CAMPOS {
+            c.min_visitas = v[69];
         }
         Some(c)
     }
 
-    /// Os 69 valores na ordem da struct.
+    /// Os 70 valores na ordem da struct.
     pub fn para_vec(&self) -> Vec<f64> {
         let mut v = vec![
             self.ema_rapida,
@@ -236,6 +247,7 @@ impl Config {
         v.push(self.pausa_aprender);
         v.push(self.limiar_entrada);
         v.push(self.max_trades_dia);
+        v.push(self.min_visitas);
         v
     }
 }
@@ -278,8 +290,33 @@ mod testes {
     }
 
     #[test]
-    fn config_69_campos() {
-        assert_eq!(std::mem::size_of::<Config>(), 69 * 8);
+    fn config_70_campos() {
+        assert_eq!(std::mem::size_of::<Config>(), 70 * 8);
+        assert_eq!(N_CAMPOS, 70);
+    }
+
+    #[test]
+    fn config_69_valores_usa_padrao_min_visitas() {
+        let mut c0 = Config::default();
+        c0.limiar_entrada = -0.4;
+        c0.max_trades_dia = 3.0;
+        c0.min_visitas = 5.0;
+        let v = c0.para_vec();
+        let c = Config::de_slice(&v[..69]).expect("69 valores");
+        assert_eq!(c.limiar_entrada, -0.4);
+        assert_eq!(c.max_trades_dia, 3.0);
+        assert_eq!(c.min_visitas, 0.0);
+        let c = Config::de_slice(&v).expect("70 valores");
+        assert_eq!(c.min_visitas, 5.0);
+        assert!(Config::de_slice(&v[..68]).is_none());
+    }
+
+    #[test]
+    fn hash_ignora_min_visitas() {
+        let base = Config::default();
+        let mut c = base;
+        c.min_visitas = 7.0;
+        assert_eq!(c.hash(), base.hash());
     }
 
     #[test]
@@ -305,8 +342,8 @@ mod testes {
     fn vec_ida_e_volta() {
         let c = Config::default();
         let v = c.para_vec();
-        assert_eq!(v.len(), 69);
-        let c2 = Config::de_slice(&v).expect("69 valores");
+        assert_eq!(v.len(), 70);
+        let c2 = Config::de_slice(&v).expect("70 valores");
         assert_eq!(c2.para_vec(), v);
         assert!(Config::de_slice(&v[..66]).is_none());
     }
