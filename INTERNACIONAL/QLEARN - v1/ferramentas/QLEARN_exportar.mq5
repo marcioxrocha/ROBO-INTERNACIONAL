@@ -43,6 +43,9 @@ bool     g_pend = false;          // ha barra fechada esperando a leitura dos in
 MqlRates g_pend_r;                // essa barra
 int      g_tent = 0;
 long     g_linhas = 0, g_linhas_m1 = 0, g_nan = 0;
+datetime g_minuto = 0;            // minuto do tick atual (checagem do modelo)
+int      g_ticks_minuto = 0;
+bool     g_aviso_modelo = false;
 datetime g_prim = 0, g_ult = 0, g_prim_valida = 0;
 
 //+------------------------------------------------------------------+
@@ -130,6 +133,15 @@ int OnInit()
       Print("QLEARN_exportar: structs com tamanho errado");
       return INIT_FAILED;
      }
+   // subpasta so dentro de QLEARN\dados: nada de "..", unidade ou caminho absoluto
+   if(StringFind(InpSubpasta, "..") >= 0 || StringFind(InpSubpasta, ":") >= 0 ||
+      StringFind(InpSubpasta, "\\") == 0 || StringFind(InpSubpasta, "/") == 0)
+     {
+      PrintFormat("QLEARN_exportar: InpSubpasta invalida '%s' (sem '..', ':' ou barra no inicio)", InpSubpasta);
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   // o MQL5 nao informa o modelo do Testador; o OnTick avisa se vierem mais ticks que o OHLC M1 gera
+   Print("QLEARN_exportar: rodar com Model=1 (OHLC M1); outros modelos so deixam a exportacao mais lenta");
    QlPreencherConfig(g_cfg);
    QlConfigVetor cv;
    if(!QlConfigParaVetor(g_cfg, cv))
@@ -197,6 +209,23 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTick()
   {
+   // OHLC M1 gera no maximo 4 ticks por minuto; mais que isso = outro modelo (aviso unico)
+   if(!g_aviso_modelo)
+     {
+      datetime m = (datetime)(((long)TimeCurrent() / 60) * 60);
+      if(m != g_minuto)
+        {
+         g_minuto = m;
+         g_ticks_minuto = 0;
+        }
+      if(++g_ticks_minuto > 4)
+        {
+         g_aviso_modelo = true;
+         Print("QLEARN_exportar AVISO: mais de 4 ticks num minuto; o Testador nao esta em Model=1 (OHLC M1). "
+               "Os CSVs saem iguais, mas a exportacao fica muito mais lenta.");
+        }
+     }
+
    datetime t0 = iTime(_Symbol, _Period, 0);
    if(t0 == 0)
       return;

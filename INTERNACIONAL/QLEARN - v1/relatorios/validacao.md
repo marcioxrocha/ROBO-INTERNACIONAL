@@ -4,8 +4,15 @@ Data: 22/12/2026. Tudo rodado na cópia portátil do MT5 (`C:\tmp\xm2`), conta d
 
 ## Resumo
 
-- **Funciona tecnicamente:** a exportação bate barra a barra com o MT5. O treinador e o Testador
-  enxergam o mesmo mercado e tomam as mesmas decisões. O robô roda tão rápido quanto um EA vazio.
+- **Funciona tecnicamente:** a exportação bate barra a barra com o MT5, e o treinador e o Testador
+  enxergam o mesmo mercado em 100% das barras. O robô roda tão rápido quanto um EA vazio.
+- **Decisões iguais (treinador × Testador), com ressalvas:**
+  - **100% com a tabela treinada.** Esse resultado é fácil de bater, porque a decisão foi "manter"
+    em todas as barras.
+  - **99,95% com ações ao acaso.** Só vale enquanto dinheiro e lote mínimo não interferem: 5 semanas,
+    com depósito de US$ 1 milhão.
+  - **71% a 79% no semestre inteiro.** O treinador não simula o tamanho do lote nem o lote mínimo, e
+    o Testador deixa de abrir ordens quando a conta encolhe. Detalhes na seção 4.
 - **Não serve para operar ainda:** treinado de set/2017 a dez/2024, o robô aprendeu que, para ele,
   **o melhor é não operar**. Na avaliação de 2025 a 2026 a tabela fez **0 trades**.
 - O "aleatório" (mesmo robô, ações ao acaso, mesmo SL/TP/lote) **perde a conta inteira** em 2025–2026
@@ -206,32 +213,34 @@ Caminhos possíveis (a decidir com você, nada foi mudado):
 4. Atenção: com a tabela atual a demo também tende a quase não operar. Na demo o ε começa em 0,2,
    então haverá algumas entradas de exploração.
 
-**Conta real (simulada)**
+**Conta real**
 
-> **Atenção: não existe "real simulado" na demo.** O robô só entra no modo REAL numa conta real de
-> verdade. O passo 1 é seguro, porque o robô se recusa a iniciar. Nos passos 2 e 3 ele fica ligado em
-> dinheiro de verdade. Use a conta real com o menor saldo possível e `InpRiscoPct` baixo, e tire o
-> robô do gráfico assim que a linha de início (ou o aviso de releitura) aparecer no log. Com a tabela
-> atual ele quase não opera, mas não conte com isso.
+**Isto não dá para conferir sem uma conta real.** O robô **não deve ir para conta real** enquanto a
+avaliação (seção 5, ciclo honesto) não mostrar vantagem. Hoje ela mostra **zero trades**.
 
-1. Num gráfico de conta real, com `InpPastaPacote` apontando para uma pasta **vazia**, o robô deve
-   **recusar** no início. O log mostra `ql_abrir falhou ... REAL` e o robô sai do gráfico.
-2. Com `InpPastaPacote` vazio (= pasta padrão, onde está o `.qpack`), deve iniciar com
-   `ambiente=REAL ... geracao=1`. O painel mostra "pacote: geracao 1 de 22/12/2026".
-3. Pacote corrompido:
-   - copie o `.qpack`;
-   - corte o arquivo pela metade (ou apague os últimos bytes) e coloque-o no lugar do original com o
-     robô rodando.
-   - Na barra seguinte deve aparecer o aviso `arquivo novo (pacote) recusado na releitura ...; segue
-     com o anterior`.
-   - Recoloque o original.
+O comportamento do modo real já está coberto por testes automáticos do cérebro (rodam com `cargo test`, na pasta `cerebro`):
+
+| O que o teste confere | Teste |
+|---|---|
+| sem pacote, o robô recusa iniciar | `real_sem_pacote_falha` |
+| pacote inválido ou de outro hash, recusa | `real_pacote_invalido_ou_hash_diferente_falha` |
+| pacote novo pela metade, mantém o anterior | `real_mantem_pacote_anterior_se_novo_truncado` |
+| pacote novo válido, relê | `real_rele_pacote_novo` |
+| no real, ε = 0 e a tabela nunca é alterada | `real_eps_zero_e_nao_muda_tabela` |
+
+*Para o futuro (só quando a avaliação mostrar vantagem):* ao ligar na conta real, conferir no log
+de início (aba Experts):
+
+- `ambiente=REAL` e `epsilon=0.0000`;
+- o pacote em uso: geração e data, também no painel ("pacote: geracao N de ...");
+- sem `.qpack` na pasta do pacote, o robô **recusa** iniciar (`ql_abrir falhou`).
 
 **Levar o treino para outra máquina**
 
 1. Na máquina de treino:
    `qlearn empacotar --dados "%APPDATA%\MetaQuotes\Terminal\Common\Files\QLEARN" --chave BTCUSD_M15_20261222 --destino <pasta>`.
 2. Copie o `QLEARN_BTCUSD_M15_20261222.qpack`. É um arquivo só, e o checksum pega cópia pela metade.
-3. Na outra máquina, para **usar** na conta real, basta colocar o `.qpack` em
+3. Na outra máquina, para **usar** na conta (só quando a avaliação mostrar vantagem), basta colocar o `.qpack` em
    `...\Common\Files\QLEARN\` (ou na pasta de `InpPastaPacote`).
 4. Para **continuar treinando** na outra máquina:
    `qlearn desempacotar --pacote <arquivo.qpack> --dados "%APPDATA%\MetaQuotes\Terminal\Common\Files\QLEARN"`.
