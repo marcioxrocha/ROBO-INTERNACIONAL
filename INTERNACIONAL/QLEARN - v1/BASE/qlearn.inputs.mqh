@@ -32,6 +32,7 @@ input bool        InpLogDetalhado   = false;     // Log de decisao por barra (QL
 input group "Frequencia e lote minimo (fora do hash)"
 input double      InpLimiarEntrada  = 0.0;       // Folga minima Q(entrar) - Q(manter) para abrir (pode ser negativa)
 input int         InpMaxTradesDia   = 0;         // Maximo de entradas por dia (0 = sem teto)
+input int         InpMinVisitas     = 0;         // So entra em situacao vista ao menos N vezes no treino (0 = sem minimo)
 input double      InpRiscoMaxPct    = 3.0;       // Lote minimo so se o risco nele <= este % do saldo
 
 input group "Indicadores e regimes (entram no hash)"
@@ -206,6 +207,7 @@ void QlPreencherConfig(QlConfig &c)
    // 67-68 (fora do hash); InpRiscoMaxPct e so da EA (nao entra na Config)
    c.limiar_entrada = InpLimiarEntrada;
    c.max_trades_dia = (double)InpMaxTradesDia;
+   c.min_visitas = (double)InpMinVisitas;   // 69 (fora do hash)
   }
 
 #endif

@@ -4,7 +4,7 @@
 //+------------------------------------------------------------------+
 //| Structs so com double (sem padding): a ordem dos campos e o      |
 //| contrato com as structs #[repr(C)] do Rust. QlConfig repete a    |
-//| ordem de cerebro/src/config.rs (69 valores).                     |
+//| ordem de cerebro/src/config.rs (70 valores).                     |
 //| Separado de qlearn.cerebro.mqh para o exportador e o EA vazio    |
 //| usarem inputs e indicadores sem depender da DLL.                 |
 //| Codigos: >= 0 ok (ql_abrir: handle > 0); -1 argumento invalido;  |
@@ -39,7 +39,7 @@
 #define QL_COMPRADO    1
 #define QL_VENDIDO     2
 
-#define QL_N_CAMPOS 69
+#define QL_N_CAMPOS 70
 
 struct QlConfig
   {
@@ -90,9 +90,11 @@ struct QlConfig
    // 67-68 (fora do hash)
    double            limiar_entrada;  // folga minima de Q(entrar) sobre Q(manter) (pode ser negativa)
    double            max_trades_dia;  // maximo de entradas por dia; 0 = sem teto
+   // 69 (fora do hash)
+   double            min_visitas;     // so entra em situacao vista ao menos N vezes no treino; 0 = sem minimo
   };
 
-// os 69 valores da QlConfig na ordem da memoria (= Config::para_vec do Rust)
+// os 70 valores da QlConfig na ordem da memoria (= Config::para_vec do Rust)
 struct QlConfigVetor
   {
    double            v[QL_N_CAMPOS];
@@ -152,7 +154,7 @@ bool QlTamanhosOk()
   }
 
 //+------------------------------------------------------------------+
-//| QlConfig -> 69 valores na ordem da memoria (a ordem da DLL)      |
+//| QlConfig -> 70 valores na ordem da memoria (a ordem da DLL)      |
 //+------------------------------------------------------------------+
 bool QlConfigParaVetor(const QlConfig &c, QlConfigVetor &saida)
   {

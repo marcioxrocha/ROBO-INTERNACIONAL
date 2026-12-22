@@ -3,14 +3,14 @@
 //|  Exporta barras + indicadores e as M1 para o treinador qlearn    |
 //+------------------------------------------------------------------+
 //| Rodar no Testador (Model=1, OHLC M1), no simbolo/tf/periodo a    |
-//| exportar, com os MESMOS inputs do QLEARN (o #config leva os 69   |
+//| exportar, com os MESMOS inputs do QLEARN (o #config leva os 70   |
 //| valores; o treinador recusa tabela de outro hash).               |
 //| O dia da Obs nao e escrito: o treinador calcula pelo tempo.      |
 //| Nao chama a DLL e nao cria arquivo de aprendizado.               |
 //|                                                                  |
 //| Arquivos (FILE_COMMON, ANSI, ';', ponto decimal):                |
 //|  QLEARN\dados\[subpasta\]<chave>_barras.csv                      |
-//|    #config=<69 valores %.17g>                                    |
+//|    #config=<70 valores %.17g>                                    |
 //|    #ponto=<_Point>                                               |
 //|    #stops=<SYMBOL_TRADE_STOPS_LEVEL em pontos>                   |
 //|    tempo;abertura;maxima;minima;fechamento;spread_pts;ema_rapida;|

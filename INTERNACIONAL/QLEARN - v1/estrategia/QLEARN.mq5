@@ -286,9 +286,9 @@ void QlInformarTradesHoje()
    int r = ql_definir_trades_hoje(g_h, dia, n);
    if(r < 0)
       PrintFormat("QLEARN ql_definir_trades_hoje falhou (%d): %s", r, QlUltimoErro());
-   PrintFormat("QLEARN %s: entradas hoje (desde %s): %d; teto por dia %s; limiar de entrada %.4f; risco maximo no lote minimo %.2f%%",
+   PrintFormat("QLEARN %s: entradas hoje (desde %s): %d; teto por dia %s; limiar de entrada %.4f; minimo de visitas %d; risco maximo no lote minimo %.2f%%",
                g_chave, TimeToString(inicio, TIME_DATE | TIME_MINUTES), n,
-               (InpMaxTradesDia > 0) ? IntegerToString(InpMaxTradesDia) : "sem teto", InpLimiarEntrada, InpRiscoMaxPct);
+               (InpMaxTradesDia > 0) ? IntegerToString(InpMaxTradesDia) : "sem teto", InpLimiarEntrada, InpMinVisitas, InpRiscoMaxPct);
   }
 
 //+------------------------------------------------------------------+
@@ -503,6 +503,11 @@ int OnInit()
    if(InpMaxTradesDia < 0)
      {
       PrintFormat("QLEARN: InpMaxTradesDia invalido (%d); use 0 (sem teto) ou mais", InpMaxTradesDia);
+      return INIT_PARAMETERS_INCORRECT;
+     }
+   if(InpMinVisitas < 0)
+     {
+      PrintFormat("QLEARN: InpMinVisitas invalido (%d); use 0 (sem minimo) ou mais", InpMinVisitas);
       return INIT_PARAMETERS_INCORRECT;
      }
    if(!MathIsValidNumber(InpRiscoMaxPct) || InpRiscoMaxPct <= 0.0 || InpRiscoMaxPct > 100.0)
