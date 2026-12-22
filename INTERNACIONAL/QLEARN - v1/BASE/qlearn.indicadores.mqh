@@ -5,7 +5,8 @@
 //| O EA so le valores brutos; regime e estado saem da DLL.          |
 //| natr_media = media de ATR[i]/close[i]*100, i = 1..janela_vol.    |
 //| QlIndLer devolve false se algum CopyBuffer/CopyClose falhar ou   |
-//| vier valor vazio (inicio do historico): o EA nao chama a DLL.    |
+//| vier valor vazio (inicio do historico) ou iTime da barra aberta  |
+//| for 0: o EA nao chama a DLL e tenta de novo no proximo tick.     |
 //+------------------------------------------------------------------+
 #ifndef QLEARN_INDICADORES_MQH
 #define QLEARN_INDICADORES_MQH
@@ -78,8 +79,12 @@ bool QlIndLer(const QlConfig &c, QlObs &o)
    o.atr        = atr[jan - 1];
    o.fechamento = fech[jan - 1];
    o.natr_media = soma / jan;
-   // dia da barra em que se decide (a aberta): o teto diario conta por este dia
-   o.dia        = MathFloor((double)iTime(_Symbol, _Period, 0) / 86400.0);
+   // dia da barra em que se decide (a aberta): o teto diario conta por este dia.
+   // iTime 0 (barra ainda nao disponivel): obs nao lida, para o dia nunca virar 0 e zerar a contagem
+   datetime t0 = iTime(_Symbol, _Period, 0);
+   if(t0 <= 0)
+      return false;
+   o.dia        = MathFloor((double)t0 / 86400.0);
    return true;
   }
 
