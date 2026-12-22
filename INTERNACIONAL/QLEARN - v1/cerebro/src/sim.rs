@@ -58,6 +58,8 @@ pub struct BarraM1 {
 pub struct Dados {
     pub config: Config,
     pub ponto: f64,
+    /// `SYMBOL_TRADE_STOPS_LEVEL` em pontos (`#stops=`; ausente → 0).
+    pub stops_pts: f64,
     pub barras: Vec<Barra>,
     pub m1: Vec<BarraM1>,
 }
@@ -135,6 +137,8 @@ pub fn carregar(pasta_csv: &Path, chave: &str) -> Result<Dados, String> {
 
     let mut config: Option<Config> = None;
     let mut ponto: Option<f64> = None;
+    // CSV antigo, sem a linha #stops=: 0
+    let mut stops = 0.0f64;
     let mut barras: Vec<Barra> = Vec::new();
     let nome = c_barras.display().to_string();
     por_linha(&c_barras, |n, l| {
@@ -153,6 +157,9 @@ pub fn carregar(pasta_csv: &Path, chave: &str) -> Result<Dados, String> {
             } else if let Some(v) = resto.strip_prefix("ponto=") {
                 let p = v.trim().parse::<f64>().ok().filter(|p| p.is_finite() && *p > 0.0);
                 ponto = Some(p.ok_or_else(|| erro(format!("#ponto invalido: '{}'", v.trim())))?);
+            } else if let Some(v) = resto.strip_prefix("stops=") {
+                let s = v.trim().parse::<f64>().ok().filter(|s| s.is_finite() && *s >= 0.0);
+                stops = s.ok_or_else(|| erro(format!("#stops invalido: '{}'", v.trim())))?;
             }
             return Ok(());
         }
@@ -207,7 +214,7 @@ pub fn carregar(pasta_csv: &Path, chave: &str) -> Result<Dados, String> {
         m1.push(BarraM1 { tempo, abertura: v[0], maxima: v[1], minima: v[2], fechamento: v[3], spread_pts: v[4] });
         Ok(())
     })?;
-    Ok(Dados { config, ponto, barras, m1 })
+    Ok(Dados { config, ponto, stops_pts: stops, barras, m1 })
 }
 
 // ---------------------------------------------------------------- simulação
@@ -257,6 +264,12 @@ impl Posicao {
     }
 }
 
+/// Mesma regra da EA (`QlAbrirPosicao`), em pontos: SL maior que o spread da barra e SL/TP pelo
+/// menos no stops level. Senão a ordem seria recusada ("invalid stops") e nada abre.
+fn stops_validos(dist_sl_pts: f64, dist_tp_pts: f64, spread_pts: f64, stops_pts: f64) -> bool {
+    dist_sl_pts > spread_pts && dist_sl_pts >= stops_pts && dist_tp_pts >= stops_pts
+}
+
 fn informar(ag: &mut Agente, f: Fechado, r: &mut ResumoEpoca) {
     let r_mult = if f.risco > 0.0 { f.pts / f.risco } else { 0.0 };
     let r_mult = if r_mult.is_finite() { r_mult } else { 0.0 };
@@ -270,7 +283,8 @@ fn informar(ag: &mut Agente, f: Fechado, r: &mut ResumoEpoca) {
 }
 
 /// Uma passada pelas barras (§6.11). Na barra `k`: informa o trade fechado em `k−1`, decide com a
-/// observação de `k−1`, executa na abertura de `k` e resolve SL/TP nas M1 de `k`. No fim fecha a
+/// observação de `k−1`, executa na abertura de `k` (entrada recusada pelos stops → "manter", ver
+/// `stops_validos`) e resolve SL/TP nas M1 de `k`. No fim fecha a
 /// posição no último fechamento, credita o último passo e encerra o episódio. Não grava: quem
 /// chama faz `salvar()`. Erro ao escrever o log de decisões: para de logar, termina a época (o
 /// agente fica consistente) e devolve o primeiro erro.
@@ -308,7 +322,15 @@ pub fn rodar_epoca(ag: &mut Agente, d: &Dados, mut log_decisoes: Option<&mut dyn
         let spread = bar.spread_pts * ponto;
         let dist_sl = dec.mult_sl * c.k_sl * obs.atr;
         let dist_tp = dec.mult_tp * c.k_tp * obs.atr;
+        let entrada = matches!((dec.acao as u8, pos), (COMPRAR, None) | (VENDER, None));
+        // a corretora recusa ("invalid stops") e a EA não envia: SL dentro do spread ou SL/TP
+        // abaixo do stops level → não abre e o passo vira "manter", como a EA faz
+        let recusada = entrada && !stops_validos(dist_sl / ponto, dist_tp / ponto, bar.spread_pts, d.stops_pts);
+        if recusada {
+            ag.acao_nao_executada();
+        }
         match (dec.acao as u8, pos) {
+            _ if recusada => {}
             (COMPRAR, None) => {
                 let e = bar.abertura + spread;
                 pos = Some(Posicao { lado: COMPRADO, entrada: e, sl: e - dist_sl, tp: e + dist_tp });
@@ -413,7 +435,7 @@ mod testes {
 
     /// ponto 0,25: preços em quartos são exatos.
     fn dados(barras: Vec<Barra>, m1: Vec<BarraM1>) -> Dados {
-        Dados { config: cfg(), ponto: 0.25, barras, m1 }
+        Dados { config: cfg(), ponto: 0.25, stops_pts: 0.0, barras, m1 }
     }
 
     /// Agente em Treino com a tabela backtest pré-carregada: `forcar` liga Q = 10 nas ações
@@ -711,6 +733,62 @@ mod testes {
         confere(&log[0], 960, 8.0, 2.0);
     }
 
+    /// Roda uma época com compra forçada e devolve (resumo, tabela salva, estado da barra 0).
+    fn compra_recusada(nome: &str, dd: &Dados) -> (ResumoEpoca, EstadoFonte, usize) {
+        let d = pasta(nome);
+        let mut ag = agente(&d, &[(0, COMPRAR), (1, MANTER)]);
+        let r = rodar_epoca(&mut ag, dd, None).unwrap();
+        let e = salvo(&mut ag, &d);
+        drop(ag);
+        let _ = std::fs::remove_dir_all(&d);
+        (r, e, estado(&dd.barras[0].obs(), &dd.config) as usize)
+    }
+
+    #[test]
+    fn sl_menor_que_spread_nao_abre() {
+        // SL = 1·ATR = 1 = 4 pts; a barra 1 abre com spread 4 pts (SL <= spread): a corretora
+        // recusaria ("invalid stops"). Sem a regra, a compra entraria em 101 com SL 100 e a M1
+        // furaria o SL: perda de 1R no ato.
+        let barras = vec![b(0, 100.0, 100.0, 100.0, 100.0, 2.0), b(900, 100.0, 100.0, 99.0, 99.0, 4.0)];
+        let m1 = vec![m(900, 100.0, 100.0, 99.0, 99.0, 4.0)];
+        let (r, e, s0) = compra_recusada("sl_spread", &dados(barras.clone(), m1.clone()));
+        assert_eq!(r, ResumoEpoca::default(), "nenhum trade");
+        assert!(e.log.is_empty());
+        // o passo pendente virou MANTER (igual à EA com ql_acao_nao_executada)
+        assert_eq!(e.tabela.n[0][s0][COMPRAR as usize], 0);
+        assert_eq!(e.tabela.n[0][s0][MANTER as usize], 1);
+        assert_eq!(e.tabela.q[0][s0][COMPRAR as usize], 10.0);
+
+        // spread 3 pts < SL 4 pts: abre normalmente
+        let mut b1 = barras.clone();
+        b1[1].spread_pts = 3.0;
+        let (r, _, _) = compra_recusada("sl_spread_ok", &dados(b1, m1.clone()));
+        assert_eq!(r.trades, 1);
+
+        // stops level 5 pts > SL 4 pts: não abre
+        let mut dd = dados(barras.clone(), m1.clone());
+        dd.barras[1].spread_pts = 2.0;
+        dd.stops_pts = 5.0;
+        let (r, e, s0) = compra_recusada("sl_stops", &dd);
+        assert_eq!(r.trades, 0);
+        assert_eq!(e.tabela.n[0][s0][MANTER as usize], 1);
+
+        // TP (k_tp 0,5 → 2 pts) abaixo do stops level 3 pts, SL 4 pts ok: não abre
+        let mut dd = dados(barras.clone(), m1.clone());
+        dd.barras[1].spread_pts = 2.0;
+        dd.stops_pts = 3.0;
+        dd.config.k_tp = 0.5;
+        let (r, _, _) = compra_recusada("tp_stops", &dd);
+        assert_eq!(r.trades, 0);
+
+        // stops level igual ao SL (4): abre (a regra é dist < stops)
+        let mut dd = dados(barras, m1);
+        dd.barras[1].spread_pts = 2.0;
+        dd.stops_pts = 4.0;
+        let (r, _, _) = compra_recusada("sl_stops_igual", &dd);
+        assert_eq!(r.trades, 1);
+    }
+
     struct Falho;
 
     impl Write for Falho {
@@ -792,6 +870,26 @@ mod testes {
         assert!(!dd.barras[1].obs().valida());
         assert_eq!(dd.m1.len(), 2);
         assert_eq!(dd.m1[1], m(960, 100.5, 101.0, 99.0, 100.0, 3.0));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn stops_level_do_cabecalho() {
+        let d = pasta("stops");
+        let c = Config::default();
+        let m1 = "900;100;101;99;100.5;2\n";
+        // depois do #ponto=, como o exportador grava
+        escreve(&d, &format!("{}#stops=7\n{}{}", cabecalho(&c), L1, L2), m1);
+        assert_eq!(carregar(&d, K).unwrap().stops_pts, 7.0);
+        // CSV antigo, sem a linha: 0
+        escreve(&d, &format!("{}{}{}", cabecalho(&c), L1, L2), m1);
+        assert_eq!(carregar(&d, K).unwrap().stops_pts, 0.0);
+        // inválido ou negativo: erro com a linha
+        for v in ["abc", "-1", "nan"] {
+            escreve(&d, &format!("{}#stops={}\n{}{}", cabecalho(&c), v, L1, L2), m1);
+            let e = carregar(&d, K).err().unwrap_or_default();
+            assert!(e.contains("linha 3") && e.contains("#stops"), "{}: {}", v, e);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 

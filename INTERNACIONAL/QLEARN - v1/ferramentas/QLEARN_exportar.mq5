@@ -11,6 +11,7 @@
 //|  QLEARN\dados\[subpasta\]<chave>_barras.csv                      |
 //|    #config=<67 valores %.17g>                                    |
 //|    #ponto=<_Point>                                               |
+//|    #stops=<SYMBOL_TRADE_STOPS_LEVEL em pontos>                   |
 //|    tempo;abertura;maxima;minima;fechamento;spread_pts;ema_rapida;|
 //|    ema_lenta;adx;atr;natr_media;rsi;bb_sup;bb_inf                |
 //|  QLEARN\dados\[subpasta\]<chave>_m1.csv                          |
@@ -175,12 +176,15 @@ int OnInit()
       cfg += (i > 0 ? ";" : "") + QlNum(cv.v[i]);
    FileWriteString(g_fb, cfg + "\n");
    FileWriteString(g_fb, "#ponto=" + QlNum(_Point) + "\n");
+   // o treinador nao abre se SL/TP < stops level (a corretora recusaria), como a EA
+   long stops = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL);
+   FileWriteString(g_fb, StringFormat("#stops=%I64d\n", stops));
    FileWriteString(g_fb, "#colunas=tempo;abertura;maxima;minima;fechamento;spread_pts;ema_rapida;ema_lenta;adx;atr;natr_media;rsi;bb_sup;bb_inf\n");
    FileWriteString(g_fm, "#colunas=tempo;abertura;maxima;minima;fechamento;spread_pts\n");
 
-   PrintFormat("QLEARN_exportar init: chave=%s arquivos=%s\\%s_barras.csv / _m1.csv COMMONDATA=%s pausa_ativa=%.0f ponto=%s",
+   PrintFormat("QLEARN_exportar init: chave=%s arquivos=%s\\%s_barras.csv / _m1.csv COMMONDATA=%s pausa_ativa=%.0f ponto=%s stops=%I64d",
                QlChave(), TerminalInfoString(TERMINAL_COMMONDATA_PATH) + "\\Files\\" + QlPasta(), QlChave(),
-               TerminalInfoString(TERMINAL_COMMONDATA_PATH), g_cfg.pausa_ativa, QlNum(_Point));
+               TerminalInfoString(TERMINAL_COMMONDATA_PATH), g_cfg.pausa_ativa, QlNum(_Point), stops);
    g_barra = 0;
    g_pend = false;
    return INIT_SUCCEEDED;

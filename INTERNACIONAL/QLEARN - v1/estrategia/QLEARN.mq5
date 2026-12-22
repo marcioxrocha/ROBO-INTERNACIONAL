@@ -268,9 +268,20 @@ bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
    double vp = QlValorPonto();
    if(dist_sl <= 0.0 || dist_tp <= 0.0 || vp <= 0.0)
       return false;
-   double stops = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * _Point;
-   if(dist_sl < stops || dist_tp < stops)
+   MqlTick tk;
+   if(!SymbolInfoTick(_Symbol, tk))
       return false;
+   // mesma regra do treinador (sim.rs::stops_validos): SL dentro do spread ou SL/TP abaixo do
+   // stops level = a corretora recusaria ("invalid stops") -> nao envia
+   double spread = tk.ask - tk.bid;
+   double stops = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * _Point;
+   if(dist_sl <= spread || dist_sl < stops || dist_tp < stops)
+     {
+      if(!g_tester || InpLogDetalhado)
+         PrintFormat("QLEARN nao abre: SL %.1f pts / TP %.1f pts contra spread %.1f pts e stops level %.0f pts",
+                     dist_sl / _Point, dist_tp / _Point, spread / _Point, stops / _Point);
+      return false;
+     }
 
    double saldo = AccountInfoDouble(ACCOUNT_BALANCE);
    double lote = saldo * InpRiscoPct / 100.0 * d.mult_lote / (dist_sl / _Point * vp);
@@ -285,11 +296,12 @@ bool QlAbrirPosicao(const int acao, const double atr, const QlDecisao &d)
    int dig_lote = (int)MathMax(0.0, MathCeil(-MathLog10(passo) - 1e-9));
    lote = NormalizeDouble(lote, dig_lote);
    if(lote < vmin || lote <= 0.0)
+     {
+      if(!g_tester || InpLogDetalhado)
+         PrintFormat("QLEARN nao abre: lote %.4f abaixo do minimo %.4f (saldo %.2f)", lote, vmin, saldo);
       return false;
+     }
 
-   MqlTick tk;
-   if(!SymbolInfoTick(_Symbol, tk))
-      return false;
    bool ok;
    if(acao == QL_COMPRAR)
      {
