@@ -39,7 +39,22 @@
 #include "..\BASE\qlearn.inputs.mqh"
 #include "..\BASE\qlearn.indicadores.mqh"
 
+//--- trailing stop como o do CCI v26 (lucro em pontos; fora do hash: nao invalida a tabela).
+//--- Depois de passar de Start pontos de lucro, fecha se devolver Diff1 pontos do maximo
+//--- (lucro ate Limit) ou Diff2 pontos (lucro acima de Limit); MaxTime = segundos sem novo
+//--- maximo com lucro (0 desliga). O treinador (qlearn.exe) nao simula o trailing.
+input group "Trailing stop (como CCI v26, em pontos)"
+input bool        InpTrailingStop        = false;
+input double      InpTrailingStopStart   = 50;
+input double      InpTrailingStopLimit   = 250;
+input double      InpTrailingStopDiff1   = 150;
+input double      InpTrailingStopDiff2   = 400;
+input int         InpTrailingStopMaxTime = 3200;
+
 CTrade   g_trade;
+ulong    g_tr_ticket = 0;      // posicao que o trailing acompanha
+double   g_tr_max    = 0.0;    // maior lucro em pontos desde que passou de Start
+datetime g_tr_tempo  = 0;      // hora do ultimo maximo (0 = ainda nao passou de Start)
 QlConfig g_cfg;
 int      g_h         = 0;      // handle da DLL (> 0 aberto)
 int      g_amb       = -1;
@@ -653,8 +668,54 @@ void OnDeinit(const int reason)
   }
 
 //+------------------------------------------------------------------+
+//| Trailing stop do CCI v26, a cada tick, so na posicao rastreada.  |
+//| O resultado do fechamento chega a DLL pelo QlVerificarFechamento |
+//| na barra seguinte, como qualquer fechamento do robo.             |
+//+------------------------------------------------------------------+
+void QlTrailing()
+  {
+   if(!InpTrailingStop || g_sem_trava || g_ticket == 0 || g_lado == QL_SEM_POSICAO)
+      return;
+   if(g_tr_ticket != g_ticket)
+     {
+      g_tr_ticket = g_ticket;
+      g_tr_max    = 0.0;
+      g_tr_tempo  = 0;
+     }
+   if(!PositionSelectByTicket(g_ticket))
+      return;
+   double abertura = PositionGetDouble(POSITION_PRICE_OPEN);
+   double lucro = (g_lado == QL_COMPRADO)
+                  ? (SymbolInfoDouble(_Symbol, SYMBOL_BID) - abertura) / _Point
+                  : (abertura - SymbolInfoDouble(_Symbol, SYMBOL_ASK)) / _Point;
+   datetime agora = TimeCurrent();
+   bool fechar = false;
+   if(InpTrailingStopMaxTime > 0 && g_tr_tempo > 0 && lucro > 0 && agora - g_tr_tempo >= InpTrailingStopMaxTime)
+      fechar = true;
+   else if(lucro > InpTrailingStopStart)
+     {
+      double devolvido = (g_tr_tempo > 0) ? g_tr_max - lucro : 0.0;
+      if(lucro <= InpTrailingStopLimit && devolvido >= MathAbs(InpTrailingStopDiff1))
+         fechar = true;
+      else if(lucro > InpTrailingStopLimit && devolvido >= MathAbs(InpTrailingStopDiff2))
+         fechar = true;
+      else if(g_tr_tempo == 0 || lucro > g_tr_max)
+        {
+         g_tr_max   = lucro;
+         g_tr_tempo = agora;
+        }
+     }
+   if(!fechar)
+      return;
+   if(!g_trade.PositionClose(g_ticket))
+      PrintFormat("QLEARN trailing: fechamento da posicao %I64u recusado: retcode %u (%s)",
+                  g_ticket, g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
+  }
+
+//+------------------------------------------------------------------+
 void OnTick()
   {
+   QlTrailing();
    datetime t0 = iTime(_Symbol, _Period, 0);
    if(t0 == g_barra || t0 == 0)
       return;
