@@ -1,16 +1,18 @@
 # QLEARN v1 - roda configs do Testador na copia portatil C:\tmp\xm2 (nao mexe no XM do usuario).
 # Uso: powershell -ExecutionPolicy Bypass -File "ferramentas\roda_xm2.ps1" -Lista ql_aprender,ql_avaliar
-# Cada nome e um configs\BTCUSD\<nome>.ini deste robo; e copiado para C:\tmp\xm2\cfg\ e rodado com
+# Cada nome e um configs\<Ativo>\<nome>.ini deste robo (Ativo padrao GOLD, o ouro; -Ativo BTCUSD para o bitcoin);
+# e copiado para C:\tmp\xm2\cfg\ e rodado com
 # terminal64.exe /portable /config:<ini>. Espera o terminal (e o relancamento do LiveUpdate) terminar
 # e mostra as linhas novas dos logs (agentes, Testador e terminal) que interessam.
 # -Despejo <pasta>: grava TODAS as linhas novas do agente de cada run em <pasta>\<nome>.log (UTF-8),
 # por exemplo para o compara_decisoes.ps1 ler as QLDEC so deste run.
 # Runs longos (APRENDER de anos, ticks reais): uma config por chamada e -Minutos maior.
-param([string[]]$Lista, [string]$Saida = 'C:\tmp\xm2\resultado_qlearn.txt', [int]$Minutos = 40, [string]$Despejo = '')
+param([string[]]$Lista, [string]$Saida = 'C:\tmp\xm2\resultado_qlearn.txt', [int]$Minutos = 40, [string]$Despejo = '',
+      [string]$Ativo = 'GOLD')
 
 $xm2     = 'C:\tmp\xm2'
 $exe     = Join-Path $xm2 'terminal64.exe'
-$configs = Join-Path (Split-Path $PSScriptRoot -Parent) 'configs\BTCUSD'
+$configs = Join-Path (Split-Path $PSScriptRoot -Parent) "configs\$Ativo"
 $logs    = @("$xm2\Tester\Agent-*\logs\*.log", "$xm2\Tester\logs\*.log", "$xm2\logs\*.log")
 $filtro  = 'QLEARN|QLDEC|passed in|final balance|initialization failed|parameters|incorrect|OnInit|non-zero|forced to stop|cannot load|DLL|optimization|pass '
 
