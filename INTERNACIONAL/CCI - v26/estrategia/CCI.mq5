@@ -55,7 +55,6 @@ input int                        inp_maximo_abertos                     = 5;
 //=============================================================================
 input group "Horários"
 //=============================================================================
-input bool                       proc_24_7                              = true;
 input ENUM_TIMES                 entrada1_inicio                        = TIME_1430;
 input ENUM_TIMES                 entrada1_termino                       = TIME_1530;
 input ENUM_TIMES                 entrada2_inicio                        = TIME_1430;
@@ -295,10 +294,10 @@ void OnTick(){
    }
 
    //--- v24: sinal PURO de mercado (sem travas de estado) -> filtro externo por arquivo
-   bool depoisTermino = time > retornaData(termino) && !proc_24_7;
-   bool sinalCompra = close[0] < m[0] && cc[1] < mc[1] && cc[0] > mc[0] && ((time > retornaData(entrada1_inicio) && time < retornaData(entrada1_termino)) || proc_24_7) && m[0] > m[2] && rsi1[0] < rsi_valor1;
-   bool sinalVenda  = close[0] > m[0] && cc[1] > mc[1] && cc[0] < mc[0] && ((time > retornaData(entrada2_inicio) && time < retornaData(entrada2_termino)) || proc_24_7) && m[0] < m[2] && rsi2[0] > rsi_valor2;
-   bool operavel = !breakMaxLoss && (!depoisTermino || proc_24_7) && m_bot.numPosicao() == 0;
+   bool depoisTermino = time > retornaData(termino) && termino != TIME_NONE;
+   bool sinalCompra = close[0] < m[0] && cc[1] < mc[1] && cc[0] > mc[0] && ((time > retornaData(entrada1_inicio) && time < retornaData(entrada1_termino)) || entrada1_inicio == TIME_NONE || entrada1_termino == TIME_NONE) && m[0] > m[2] && rsi1[0] < rsi_valor1;
+   bool sinalVenda  = close[0] > m[0] && cc[1] > mc[1] && cc[0] < mc[0] && ((time > retornaData(entrada2_inicio) && time < retornaData(entrada2_termino)) || entrada2_inicio == TIME_NONE || entrada2_termino == TIME_NONE) && m[0] < m[2] && rsi2[0] > rsi_valor2;
+   bool operavel = !breakMaxLoss && !depoisTermino && m_bot.numPosicao() == 0;
 
    if(breakMaxLoss) {
       m_bot.cancelaTodasOrdens();

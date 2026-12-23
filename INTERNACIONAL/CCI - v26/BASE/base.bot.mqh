@@ -1611,7 +1611,7 @@ class BaseBot: IBaseBot {
          }
       }
       
-      bool PrecoSano(string ativo = NULL, double spreadMaxTicks = 10000) {
+      bool PrecoSano(string ativo = NULL, double spreadMaxTicks = 100) {
          if(ativo == NULL || ativo == "") ativo = m_nomeAtivo;
       
          MqlTick t;
