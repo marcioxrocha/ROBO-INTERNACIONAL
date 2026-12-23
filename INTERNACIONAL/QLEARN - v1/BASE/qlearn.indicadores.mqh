@@ -27,7 +27,7 @@ bool QlIndCriar(const QlConfig &c)
   {
    // desligado: tudo no tf do grafico; ligado: regime no H1 e rsi no M1
    ENUM_TIMEFRAMES tf_reg = InpDoisTempos ? PERIOD_H1 : (ENUM_TIMEFRAMES)_Period;
-   ENUM_TIMEFRAMES tf_gat = InpDoisTempos ? PERIOD_M1 : (ENUM_TIMEFRAMES)_Period;
+   ENUM_TIMEFRAMES tf_gat = QlTfDecisao();
    g_ql_ema_r = iMA(_Symbol, tf_reg, (int)c.ema_rapida, 0, MODE_EMA, PRICE_CLOSE);
    g_ql_ema_l = iMA(_Symbol, tf_reg, (int)c.ema_lenta, 0, MODE_EMA, PRICE_CLOSE);
    g_ql_adx   = iADX(_Symbol, tf_reg, (int)c.adx_periodo);

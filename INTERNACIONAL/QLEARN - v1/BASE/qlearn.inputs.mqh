@@ -133,6 +133,15 @@ string QlChave()
   }
 
 //+------------------------------------------------------------------+
+//| Tempo em que o robo decide: com dois tempos sempre o M1, qualquer |
+//| que seja o grafico (ou o periodo do Testador); senao o do grafico |
+//+------------------------------------------------------------------+
+ENUM_TIMEFRAMES QlTfDecisao()
+  {
+   return InpDoisTempos ? PERIOD_M1 : (ENUM_TIMEFRAMES)_Period;
+  }
+
+//+------------------------------------------------------------------+
 //| Preenche a QlConfig na ordem de config.rs                        |
 //+------------------------------------------------------------------+
 void QlPreencherConfig(QlConfig &c)

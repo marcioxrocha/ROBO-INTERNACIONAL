@@ -23,11 +23,6 @@ double   g_soma = 0.0;     // usa a leitura (o compilador nao descarta)
 
 int OnInit()
   {
-   if(InpDoisTempos && _Period != PERIOD_M1)
-     {
-      Print("QLEARN_vazio: Dois tempos exige o grafico M1 (regime vem do H1, entrada no M1)");
-      return INIT_PARAMETERS_INCORRECT;
-     }
    QlPreencherConfig(g_cfg);
    if(!QlIndCriar(g_cfg))
      {
@@ -35,7 +30,7 @@ int OnInit()
       QlIndSoltar();
       return INIT_FAILED;
      }
-   g_barra = iTime(_Symbol, _Period, 0);
+   g_barra = iTime(_Symbol, QlTfDecisao(), 0);
    PrintFormat("QLEARN_vazio init: chave=%s", QlChave());
    return INIT_SUCCEEDED;
   }
@@ -48,7 +43,7 @@ void OnDeinit(const int reason)
 
 void OnTick()
   {
-   datetime t0 = iTime(_Symbol, _Period, 0);
+   datetime t0 = iTime(_Symbol, QlTfDecisao(), 0);
    if(t0 == g_barra || t0 == 0)
       return;
    QlObs o;

@@ -536,10 +536,8 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
      }
    if(InpDoisTempos && _Period != PERIOD_M1)
-     {
-      Print("QLEARN: Dois tempos exige o grafico M1 (regime vem do H1, entrada no M1)");
-      return INIT_PARAMETERS_INCORRECT;
-     }
+      PrintFormat("QLEARN: Dois tempos ligado: decide nas velas M1 e le o regime do H1 (o grafico %s so mostra)",
+                  EnumToString((ENUM_TIMEFRAMES)_Period));
    g_tester = MQLInfoInteger(MQL_TESTER) != 0;
    g_painel = !g_tester || MQLInfoInteger(MQL_VISUAL_MODE) != 0;
    // otimizacao antes do Testador: na otimizacao os dois sao verdadeiros
@@ -648,7 +646,7 @@ int OnInit()
    if(g_amb != QL_AMB_OTIMIZACAO && !g_sem_trava)
       QlInformarTradesHoje();
 
-   g_barra = iTime(_Symbol, _Period, 0);   // decide so a partir da proxima barra nova
+   g_barra = iTime(_Symbol, QlTfDecisao(), 0);   // decide so a partir da proxima barra nova
    g_barra_fech = g_barra;
    g_tentativas = 0;
    QlDecisao vazio;
@@ -721,7 +719,7 @@ void QlTrailing()
 void OnTick()
   {
    QlTrailing();
-   datetime t0 = iTime(_Symbol, _Period, 0);
+   datetime t0 = iTime(_Symbol, QlTfDecisao(), 0);
    if(t0 == g_barra || t0 == 0)
       return;
 
