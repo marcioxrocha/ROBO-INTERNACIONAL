@@ -535,6 +535,11 @@ int OnInit()
       Print("QLEARN: InpLimiarEntrada invalido (nao e numero)");
       return INIT_PARAMETERS_INCORRECT;
      }
+   if(InpDoisTempos && _Period != PERIOD_M1)
+     {
+      Print("QLEARN: Dois tempos exige o grafico M1 (regime vem do H1, entrada no M1)");
+      return INIT_PARAMETERS_INCORRECT;
+     }
    g_tester = MQLInfoInteger(MQL_TESTER) != 0;
    g_painel = !g_tester || MQLInfoInteger(MQL_VISUAL_MODE) != 0;
    // otimizacao antes do Testador: na otimizacao os dois sao verdadeiros

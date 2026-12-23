@@ -23,6 +23,11 @@ double   g_soma = 0.0;     // usa a leitura (o compilador nao descarta)
 
 int OnInit()
   {
+   if(InpDoisTempos && _Period != PERIOD_M1)
+     {
+      Print("QLEARN_vazio: Dois tempos exige o grafico M1 (regime vem do H1, entrada no M1)");
+      return INIT_PARAMETERS_INCORRECT;
+     }
    QlPreencherConfig(g_cfg);
    if(!QlIndCriar(g_cfg))
      {

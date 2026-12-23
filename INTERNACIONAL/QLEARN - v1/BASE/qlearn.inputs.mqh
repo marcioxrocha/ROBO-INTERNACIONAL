@@ -69,6 +69,9 @@ input group "Execucao"
 input double      InpKSl            = 1.0;       // SL = k x ATR x mult. do regime
 input double      InpKTp            = 2.0;       // TP = k x ATR x mult. do regime
 
+input group "Dois tempos"
+input bool        InpDoisTempos     = false;     // Dois tempos (H1 + M1): regime do H1, RSI e entrada no M1
+
 input group "Pausa automatica"
 input bool        InpPausaAtiva     = true;      // Pausa na demo/real/avaliar
 input int         InpJanelaPausa    = 30;        // Janela (trades)
@@ -124,6 +127,8 @@ string QlChave()
    string simbolo = (InpChaveSimbolo == "") ? _Symbol : InpChaveSimbolo;
    string tf = EnumToString((ENUM_TIMEFRAMES)_Period);
    StringReplace(tf, "PERIOD_", "");
+   if(InpDoisTempos)
+      tf = "H1M1";   // dois tempos: regime no H1, gatilho no M1
    return simbolo + "_" + tf + "_" + IntegerToString(InpMagic);
   }
 
