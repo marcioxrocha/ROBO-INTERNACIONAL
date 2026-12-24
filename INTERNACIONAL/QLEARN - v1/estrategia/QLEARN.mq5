@@ -768,7 +768,10 @@ void OnTick()
    int acao = g_sem_trava ? QL_MANTER : (int)MathRound(d.acao);
    if((acao == QL_COMPRAR || acao == QL_VENDER) && lado == QL_SEM_POSICAO)
      {
-      if(!QlAbrirPosicao(acao, o.atr, d))
+      // direcao escolhida pelo usuario: o lado bloqueado vira "manter", como uma ordem recusada
+      bool bloqueada = (acao == QL_COMPRAR && InpDirecao == QL_DIR_VENDA) ||
+                       (acao == QL_VENDER && InpDirecao == QL_DIR_COMPRA);
+      if(bloqueada || !QlAbrirPosicao(acao, o.atr, d))
          ql_acao_nao_executada(g_h);
      }
    else if(acao == QL_FECHAR && lado != QL_SEM_POSICAO)

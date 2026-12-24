@@ -21,6 +21,13 @@ enum QlModoTeste
    AVALIAR  = 1    // Avaliar (so le; nao grava)
   };
 
+enum QlDirecao
+  {
+   QL_DIR_AMBAS  = 0,   // Compra e venda
+   QL_DIR_COMPRA = 1,   // So compra
+   QL_DIR_VENDA  = 2    // So venda
+  };
+
 input group "QLEARN"
 input QlModoTeste InpModoTeste      = APRENDER;  // Modo no Testador
 input long        InpMagic          = 20261222;  // Magic
@@ -34,6 +41,7 @@ input double      InpLimiarEntrada  = 0.0;       // Folga minima Q(entrar) - Q(m
 input int         InpMaxTradesDia   = 0;         // Maximo de entradas por dia (0 = sem teto)
 input int         InpMinVisitas     = 0;         // So entra em situacao vista ao menos N vezes no treino (0 = sem minimo)
 input double      InpRiscoMaxPct    = 3.0;       // Lote minimo so se o risco nele <= este % do saldo
+input QlDirecao   InpDirecao        = QL_DIR_AMBAS; // Operacoes: compra e venda, so compra ou so venda
 
 input group "Indicadores e regimes (entram no hash)"
 input int         InpEmaRapida      = 20;        // EMA rapida
