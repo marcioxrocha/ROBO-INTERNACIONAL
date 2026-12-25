@@ -538,6 +538,8 @@ int OnInit()
    if(InpDoisTempos && _Period != PERIOD_M1)
       PrintFormat("QLEARN: Dois tempos ligado: decide nas velas M1 e le o regime do H1 (o grafico %s so mostra)",
                   EnumToString((ENUM_TIMEFRAMES)_Period));
+   if(!InpCompra && !InpVenda)
+      Print("QLEARN: \"Fazer compras\" e \"Fazer vendas\" desligados: o robo nao abre nenhuma posicao");
    g_tester = MQLInfoInteger(MQL_TESTER) != 0;
    g_painel = !g_tester || MQLInfoInteger(MQL_VISUAL_MODE) != 0;
    // otimizacao antes do Testador: na otimizacao os dois sao verdadeiros
@@ -769,8 +771,7 @@ void OnTick()
    if((acao == QL_COMPRAR || acao == QL_VENDER) && lado == QL_SEM_POSICAO)
      {
       // direcao escolhida pelo usuario: o lado bloqueado vira "manter", como uma ordem recusada
-      bool bloqueada = (acao == QL_COMPRAR && InpDirecao == QL_DIR_VENDA) ||
-                       (acao == QL_VENDER && InpDirecao == QL_DIR_COMPRA);
+      bool bloqueada = (acao == QL_COMPRAR && !InpCompra) || (acao == QL_VENDER && !InpVenda);
       if(bloqueada || !QlAbrirPosicao(acao, o.atr, d))
          ql_acao_nao_executada(g_h);
      }
