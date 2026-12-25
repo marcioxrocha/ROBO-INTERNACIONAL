@@ -360,6 +360,7 @@ bool NaJanela(datetime agora, ENUM_TIMES ini, ENUM_TIMES fim) {
 
 bool NaSessao(datetime t) {
    int m = MinutoDoDia(t);
+   if(InpSessaoInicio == TIME_NONE || InpSessaoTermino == TIME_NONE) return true;
    return m >= MinutoDoDia(retornaData(InpSessaoInicio)) && m < MinutoDoDia(retornaData(InpSessaoTermino));
 }
 
@@ -835,8 +836,8 @@ void OnTick() {
    bool compra = ProcessaExtremidade(g_fun, +1, rt[1], rt[2], slC);
 
    //--- entradas so dentro da janela da manha ou da tarde (posicao aberta segue sendo gerida fora delas)
-   bool manha = NaJanela(agora, manha_inicio, manha_termino);
-   bool tarde = NaJanela(agora, tarde_inicio, tarde_termino);
+   bool manha = manha_inicio == TIME_NONE || manha_termino == TIME_NONE || NaJanela(agora, manha_inicio, manha_termino);
+   bool tarde = tarde_inicio == TIME_NONE || tarde_termino == TIME_NONE || NaJanela(agora, tarde_inicio, tarde_termino);
    if(!(manha || tarde) || m_bot.numPosicao() > 0) {
       if(venda || compra) PrintFormat("[%s] - [TANGO] gatilho ignorado: %s", (string)InpMagicNumber,
                                       m_bot.numPosicao() > 0 ? "ja ha posicao aberta" : "fora das janelas de entrada (manha/tarde)");
