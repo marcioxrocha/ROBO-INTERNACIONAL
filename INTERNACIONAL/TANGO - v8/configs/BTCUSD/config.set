@@ -1,0 +1,89 @@
+; saved on 2026.12.26 02:51:10
+; this file contains input parameters for testing/optimizing TANGO expert advisor
+; to use it in the strategy tester, click Load in the context menu of the Inputs tab
+;
+; --- Gestao Financeira ---
+InpMaxFinancialRisk=24||9||3||24||Y
+InpMinPayoffRatio=2.5||1.5||0.5||3.5||Y
+InpSampleTradeCount=40||40||1||400||N
+InpValorPonto=0||0.0||0.000000||0.000000||N
+InpMaxContratos=10||10||1||100||N
+InpCustoNoRisco=true||false||0||true||N
+InpExpandeAlvo=true||false||0||true||N
+InpPayoffExpandido=3||3.0||0.300000||30.000000||N
+InpPayoffMax=4||4.0||0.400000||40.000000||N
+; --- Execucao de Lotes ---
+InpUseScoutOrder=true||false||0||true||N
+InpScoutLotRatio=50||50.0||5.000000||500.000000||N
+InpMaxAdicoes=1||0||1||2||Y
+InpAdicao1Pct=33||33.0||3.300000||330.000000||N
+InpAdicao2Pct=66||66.0||6.600000||660.000000||N
+InpAdicao3Pct=85||85.0||8.500000||850.000000||N
+InpEnablePartials=true||false||0||true||N
+InpParcialPts=600||150.0||150.0||600.0||Y
+InpParcialPct=50||50.0||5.000000||500.000000||N
+InpModoRiscoZero=1||1||1||10||N
+InpBEOffsetPts=40||40.0||4.000000||400.000000||N
+; PARÂMETROS DE TRAILING STOP
+InpTrailingStop=true||false||0||true||N
+InpTrailingStopStart=140||10||10||300||Y
+InpTrailingStopLimit=90||10||10||300||Y
+InpTrailingStopDiff1=80||10||10||300||Y
+InpTrailingStopDiff2=680||200||20||800||Y
+InpTrailingStopTimeLimit=520||200||20||800||Y
+; --- Configuracao do JUST ---
+InpJustVar1=0.4||0.4||0.040000||4.000000||N
+InpJustVar2=0.6||0.6||0.060000||6.000000||N
+InpJustVar3=1||1.0||0.100000||10.000000||N
+InpUsaJust=true||false||0||true||Y
+InpJustRef=0||0||1||10||N
+InpJustTolPts=300||100.0||100.0||400.0||Y
+; --- Mapeamento OTR (Onde) ---
+InpOTRDias=3||1||1||3||Y
+InpZonaPct=20||15.0||5.0||25.0||Y
+InpMeioPct=40||0.0||10.0||40.0||Y
+InpSessaoInicio=-1||-1||0||-1||N
+InpSessaoTermino=-1||-1||0||-1||N
+InpBarraMaxPts=3000||3000.0||300.000000||30000.000000||N
+; --- Liquidez e Rompimentos Falsos ---
+InpRompVerdPts=75||75.0||75.0||225.0||Y
+InpMinFalsos=0||0||1||1||Y
+InpMaxFalsos=3||2||1||5||Y
+InpAmplitudeAPartir=3||3||1||30||N
+InpPavioMinPct=40||40.0||4.000000||400.000000||N
+; --- Ondas e Gatilhos ---
+InpTimeFrame=5||5||0||5||N
+InpOnda1MinPts=400||100.0||100.0||400.0||Y
+InpOnda2RetMin=40||20.0||10.0||40.0||Y
+InpOndaMaxBarras=48||12||12||48||Y
+InpUsaPadroes=true||false||0||true||N
+InpPavioPadrao=2||2.0||0.200000||20.000000||N
+InpGatilhoNaZona=true||false||0||true||Y
+InpSLModo=1||0||1||1||Y
+InpSLOffsetPts=25||25.0||2.500000||250.000000||N
+InpSLMinPts=250||150.0||100.0||450.0||Y
+; --- Horarios de Negociacao (B3) ---
+manha_inicio=-1||-1||0||-1||N
+manha_termino=-1||-1||0||-1||N
+tarde_inicio=-1||-1||0||-1||N
+tarde_termino=-1||-1||0||-1||N
+termino=-1||-1||0||-1||N
+; --- Slippage ---
+InpSlippage=10||10.0||1.000000||100.000000||N
+InpSlippageMin=0||0.0||0.000000||0.000000||N
+slippage_rand=false||false||0||true||N
+a_cada=false||false||0||true||N
+a_cada_ordens=3||3||1||30||N
+perde_tantas_ordens=1||1||1||10||N
+isbacktest=false||false||0||true||N
+; --- Geral ---
+InpMagicNumber=2008||2005||1||20050||N
+InpOrderComment=TANGO_v8_BTCUSD
+nmAtivo=
+InpTravaParametros=false||false||0||true||N
+InpReiniciaAmostra=false||false||0||true||N
+InpSpreadMaxPreco=100||100.0||10.000000||1000.000000||N
+; --- Otimizacao (OnTester) ---
+InpCustoPorTrade=0||0.0||0.000000||0.000000||N
+InpMinTradesOtim=30||30||1||300||N
+InpCriterioOtim=0||0||1||10||N

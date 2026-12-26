@@ -243,3 +243,64 @@ void OnTick()
       if(InpReentrada && Rejeicao(dir)) { Entra(dir, atr, "reentrada"); return; }
    }
 }
+
+//+------------------------------------------------------------------+
+bool IsFiniteMQL5(double x) {
+   const double LIM = 1e290;
+   if(x > LIM || x < -LIM) return false;
+   return true;
+}
+
+//+------------------------------------------------------------------+
+//| Custom optimization criterion                                    |
+//+------------------------------------------------------------------+
+double OnTester() {
+   double lucro        = TesterStatistics(STAT_PROFIT);
+   double recovery     = TesterStatistics(STAT_RECOVERY_FACTOR);
+   double dd_abs       = TesterStatistics(STAT_BALANCE_DD);
+   double balac_min    = TesterStatistics(STAT_BALANCEMIN);
+   double equity_min   = TesterStatistics(STAT_EQUITYMIN);
+   double gains        = TesterStatistics(STAT_PROFIT_TRADES);
+   double loss         = TesterStatistics(STAT_LOSS_TRADES);
+   double cgains       = TesterStatistics(STAT_PROFITTRADES_AVGCON);
+   double closs        = TesterStatistics(STAT_LOSSTRADES_AVGCON);
+   double trades       = TesterStatistics(STAT_TRADES);
+   double gainFac      = TesterStatistics(STAT_PROFIT_FACTOR);
+   double sharpeRatio  = TesterStatistics(STAT_SHARPE_RATIO);
+   double avgGainValue = (gains > 0) ? TesterStatistics(STAT_GROSS_PROFIT) / gains : 0.0;
+
+   if(!IsFiniteMQL5(lucro))      lucro          = 0.0;
+   if(!IsFiniteMQL5(recovery))   recovery       = 0.0;
+   if(!IsFiniteMQL5(dd_abs))     dd_abs         = 0.0;
+   if(!IsFiniteMQL5(gains))      gains          = 0.0;
+   if(!IsFiniteMQL5(loss))       loss           = 0.0;
+   if(!IsFiniteMQL5(cgains))     cgains         = 0.0;
+   if(!IsFiniteMQL5(closs))      closs          = 0.0;
+   if(!IsFiniteMQL5(trades))     trades         = 0.0;
+   if(!IsFiniteMQL5(balac_min))  balac_min      = 0.0;
+   if(!IsFiniteMQL5(gainFac))    gainFac        = 0.0;
+
+   double winRate = (trades > 0) ? (gains / trades) * 100.0 : 0.0;
+   double lossRate = (trades > 0) ? (loss / trades) * 100.0 : 0.0;
+   double cgainVScloss = (closs > 0) ? (cgains / 2*closs) * 100.0 : 0.0;
+   double sharpe = sharpeRatio < 0.15 ? (MathAbs(sharpeRatio) - 0.15) * 100 : sharpeRatio >= 10 ? MathAbs(sharpeRatio+1) * -100 : 10000 * (sharpeRatio + 1);
+
+   if(dd_abs < 0) dd_abs = 0;
+   if(loss < 0) loss = 0;
+
+   double score = (lucro         * 10000)          +
+                  (recovery      * 100)            -
+                  (dd_abs        * 10000)          -
+                  (balac_min     * 100)            -
+                  (equity_min    * 100)            -
+                  (closs         * 1)              -
+                  (loss          * 1)              +
+                  (gainFac       * 1000)           +
+                  (avgGainValue  * 10)             +
+                  (cgainVScloss  * 1)              +
+                  (winRate       * 1)              +
+                  (trades        * 1)              +
+                  sharpe;
+
+   return score;
+}
